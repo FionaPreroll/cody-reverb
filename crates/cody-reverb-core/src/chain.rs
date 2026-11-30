@@ -65,6 +65,15 @@ impl Order {
         Self(slots)
     }
 
+    /// The order of places given in a list, if each of them is there once.
+    #[must_use]
+    pub fn from_slots(slots: [Slot; SLOTS]) -> Option<Self> {
+        let complete = Slot::ALL
+            .iter()
+            .all(|slot| slots.iter().filter(|s| *s == slot).count() == 1);
+        complete.then_some(Self(slots))
+    }
+
     /// The order of a parameter's value: its index, rounded, and 0 for NaN.
     #[must_use]
     pub fn from_value(value: f32) -> Self {
@@ -305,6 +314,14 @@ mod tests {
                 high_cut: 20_000.0,
             },
         }
+    }
+
+    #[test]
+    fn orders_from_lists_of_places() {
+        let mut slots = Slot::ALL;
+        slots.reverse();
+        assert_eq!(Order::from_slots(slots), Some(Order::from_index(119)));
+        assert_eq!(Order::from_slots([Slot::Reverb; super::SLOTS]), None);
     }
 
     #[test]

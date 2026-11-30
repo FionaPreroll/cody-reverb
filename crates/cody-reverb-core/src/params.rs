@@ -13,7 +13,7 @@
 //! ```
 
 use crate::chain::Order;
-use crate::i18n::{Lang, Param, Switch};
+use crate::i18n::{Lang, Param, Slot, Switch};
 
 /// The unit a parameter shows its value in.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -159,6 +159,12 @@ impl Spec {
                 return Some(0.0);
             }
         }
+        if self.unit == Unit::Order
+            && let Some(order) = parse_order(text)
+        {
+            #[expect(clippy::cast_precision_loss, reason = "an index below 120")]
+            return Some(order.index() as f32);
+        }
         let split = text
             .find(|c: char| !(c.is_ascii_digit() || matches!(c, '.' | ',' | '-' | '+')))
             .unwrap_or(text.len());
@@ -181,6 +187,25 @@ impl Spec {
         let value = number * factor;
         value.is_finite().then(|| self.clamp(value))
     }
+}
+
+/// An order written as [`Spec::format`] writes it: the names of the places, in either language,
+/// between arrows.
+fn parse_order(text: &str) -> Option<Order> {
+    let mut slots = Slot::ALL;
+    let mut names = text.split('\u{2192}');
+    for slot in &mut slots {
+        let name = names.next()?.trim();
+        *slot = Slot::ALL.into_iter().find(|candidate| {
+            Lang::ALL
+                .iter()
+                .any(|lang| candidate.name(*lang).eq_ignore_ascii_case(name))
+        })?;
+    }
+    if names.next().is_some() {
+        return None;
+    }
+    Order::from_slots(slots)
 }
 
 const fn spec(
@@ -418,6 +443,20 @@ mod tests {
         );
         assert!(order.format(119.0, Lang::De).starts_with("Verzerrung"));
         assert_eq!(order.parse("7"), Some(7.0));
+        // What is shown reads back, in either language, as the host's checks ask.
+        for index in [0.0, 5.0, 64.0, 119.0] {
+            for lang in Lang::ALL {
+                assert_eq!(order.parse(&order.format(index, lang)), Some(index));
+            }
+        }
+        for broken in [
+            "Reverb \u{2192} Reverb \u{2192} Flanger \u{2192} Chorus \u{2192} Distortion",
+            "Reverb \u{2192} Degrade",
+            "Reverb \u{2192} Degrade \u{2192} Flanger \u{2192} Chorus \u{2192} Distortion \u{2192} Hall",
+            "Reverb \u{2192} Echo \u{2192} Flanger \u{2192} Chorus \u{2192} Distortion",
+        ] {
+            assert_eq!(order.parse(broken), None, "{broken}");
+        }
         assert_eq!(order.parse("500"), Some(119.0));
         assert_eq!(Param::DegradeBits.spec().parse("12 bits"), Some(12.0));
     }
