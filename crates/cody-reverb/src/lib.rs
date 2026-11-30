@@ -24,6 +24,10 @@ use cody_reverb_core::engine::Engine;
 use cody_reverb_core::i18n::{Lang, Param};
 use cody_reverb_core::params::Scale;
 use nih_plug::prelude::*;
+use nih_plug_egui::EguiState;
+
+pub mod editor;
+mod theme;
 
 /// The plugin's ID for CLAP hosts. Never change it: hosts find saved plugins by it.
 pub const CLAP_ID: &str = "io.github.fionapreroll.cody-reverb";
@@ -45,6 +49,11 @@ pub struct CodyReverb {
 /// values are in the language of the operating system.
 #[derive(Params)]
 pub struct CodyReverbParams {
+    /// The size of the window, and whether it is open.
+    #[persist = "editor-state"]
+    pub editor_state: Arc<EguiState>,
+    /// The language of the names and values, the system's when the plugin was made.
+    pub lang: Lang,
     #[id = "output"]
     pub output: FloatParam,
     #[id = "bypass"]
@@ -217,6 +226,8 @@ impl CodyReverbParams {
     #[must_use]
     pub fn new(lang: Lang) -> Self {
         Self {
+            editor_state: EguiState::from_size(editor::SIZE.0, editor::SIZE.1),
+            lang,
             output: float(Param::Output, lang),
             bypass: switch(Param::Bypass, lang).make_bypass(),
             mix: float(Param::Mix, lang),
@@ -273,6 +284,86 @@ impl CodyReverbParams {
             post_treble_frequency: float(Param::PostTrebleFrequency, lang),
             post_treble: float(Param::PostTreble, lang),
             post_high_cut: float(Param::PostHighCut, lang),
+        }
+    }
+
+    /// The host parameter of a continuous parameter, if it is one.
+    #[must_use]
+    pub fn float(&self, param: Param) -> Option<&FloatParam> {
+        match param {
+            Param::Output => Some(&self.output),
+            Param::Mix => Some(&self.mix),
+            Param::Size => Some(&self.size),
+            Param::Time => Some(&self.time),
+            Param::Bass => Some(&self.bass),
+            Param::Damping => Some(&self.damping),
+            Param::LowCrossover => Some(&self.low_crossover),
+            Param::HighCrossover => Some(&self.high_crossover),
+            Param::Diffusion => Some(&self.diffusion),
+            Param::ModDepth => Some(&self.mod_depth),
+            Param::ModRate => Some(&self.mod_rate),
+            Param::PreDelay => Some(&self.pre_delay),
+            Param::EchoFeedback => Some(&self.echo_feedback),
+            Param::EchoMix => Some(&self.echo_mix),
+            Param::DuckAmount => Some(&self.duck_amount),
+            Param::DuckThreshold => Some(&self.duck_threshold),
+            Param::DuckRelease => Some(&self.duck_release),
+            Param::Width => Some(&self.width),
+            Param::DryWet => Some(&self.dry_wet),
+            Param::WetGain => Some(&self.wet_gain),
+            Param::DegradeMix => Some(&self.degrade_mix),
+            Param::DegradeRate => Some(&self.degrade_rate),
+            Param::DegradeBits => Some(&self.degrade_bits),
+            Param::FlangerMix => Some(&self.flanger_mix),
+            Param::FlangerRate => Some(&self.flanger_rate),
+            Param::FlangerDepth => Some(&self.flanger_depth),
+            Param::FlangerFeedback => Some(&self.flanger_feedback),
+            Param::ChorusMix => Some(&self.chorus_mix),
+            Param::ChorusRate => Some(&self.chorus_rate),
+            Param::ChorusDepth => Some(&self.chorus_depth),
+            Param::DistortionMix => Some(&self.distortion_mix),
+            Param::DistortionDrive => Some(&self.distortion_drive),
+            Param::DistortionHardness => Some(&self.distortion_hardness),
+            Param::DistortionLowCut => Some(&self.distortion_low_cut),
+            Param::DistortionHighCut => Some(&self.distortion_high_cut),
+            Param::PreLowCut => Some(&self.pre_low_cut),
+            Param::PreBassFrequency => Some(&self.pre_bass_frequency),
+            Param::PreBass => Some(&self.pre_bass),
+            Param::PreTrebleFrequency => Some(&self.pre_treble_frequency),
+            Param::PreTreble => Some(&self.pre_treble),
+            Param::PreHighCut => Some(&self.pre_high_cut),
+            Param::PostLowCut => Some(&self.post_low_cut),
+            Param::PostBassFrequency => Some(&self.post_bass_frequency),
+            Param::PostBass => Some(&self.post_bass),
+            Param::PostTrebleFrequency => Some(&self.post_treble_frequency),
+            Param::PostTreble => Some(&self.post_treble),
+            Param::PostHighCut => Some(&self.post_high_cut),
+            _ => None,
+        }
+    }
+
+    /// The host parameter of a switch, if it is one.
+    #[must_use]
+    pub fn switch(&self, param: Param) -> Option<&BoolParam> {
+        match param {
+            Param::Bypass => Some(&self.bypass),
+            Param::Freeze => Some(&self.freeze),
+            Param::DegradeOn => Some(&self.degrade_on),
+            Param::FlangerOn => Some(&self.flanger_on),
+            Param::ChorusOn => Some(&self.chorus_on),
+            Param::DistortionOn => Some(&self.distortion_on),
+            Param::PreEqOn => Some(&self.pre_eq_on),
+            Param::PostEqOn => Some(&self.post_eq_on),
+            _ => None,
+        }
+    }
+
+    /// The host parameter of a choice, if it is one.
+    #[must_use]
+    pub fn choice(&self, param: Param) -> Option<&IntParam> {
+        match param {
+            Param::Order => Some(&self.order),
+            _ => None,
         }
     }
 
@@ -386,6 +477,10 @@ impl Plugin for CodyReverb {
 
     fn params(&self) -> Arc<dyn Params> {
         self.params.clone()
+    }
+
+    fn editor(&mut self, _async_executor: AsyncExecutor<Self>) -> Option<Box<dyn Editor>> {
+        editor::create(self.params.clone())
     }
 
     fn initialize(

@@ -1,7 +1,11 @@
 #!/usr/bin/env bash
-# Installs the system libraries that the plugin's window will need to build on Linux: X11, XCB and
+# Installs the system libraries that the plugin's window needs to build on Linux: X11, XCB and
 # OpenGL, which baseview and egui link to. CI runs it on Ubuntu; on other distributions, install
 # the same libraries with their package manager. See Getting started in docs/DEVELOPMENT.md.
+#
+# With --screenshots, also what utils/screenshots.sh needs: the headers of ALSA and JACK for
+# nih-plug's standalone host, Xvfb with Mesa's software OpenGL, xdotool, ImageMagick and jq. See
+# Screenshots in docs/DEVELOPMENT.md.
 
 set -euo pipefail
 
@@ -15,10 +19,25 @@ packages=(
     libxcursor-dev
     libxkbcommon-dev
 )
-if [ $# -gt 0 ]; then
-    echo "Usage: $0" >&2
+case "${1:-}" in
+"") ;;
+--screenshots)
+    packages+=(
+        imagemagick
+        jq
+        libasound2-dev
+        libgl1-mesa-dri
+        libjack-jackd2-dev
+        xauth
+        xdotool
+        xvfb
+    )
+    ;;
+*)
+    echo "Usage: $0 [--screenshots]" >&2
     exit 2
-fi
+    ;;
+esac
 
 sudo apt-get update
 sudo apt-get install --yes --no-install-recommends "${packages[@]}"

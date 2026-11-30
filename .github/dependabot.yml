@@ -19,6 +19,18 @@ updates:
         patterns:
           - "*"
 
+  # The standalone program for the screenshots, a workspace of its own.
+  - package-ecosystem: "cargo"
+    directory: "/screenshots"
+    schedule:
+      interval: "weekly"
+    cooldown:
+      default-days: 7
+    groups:
+      screenshots:
+        patterns:
+          - "*"
+
   # Keeps the SHA-pinned GitHub Actions in .github/workflows up to date.
   - package-ecosystem: "github-actions"
     directory: "/"

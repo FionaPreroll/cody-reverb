@@ -4,7 +4,7 @@ How to build, test and release Cody Reverb, its dependencies, and the convention
 
 ## Getting started
 
-Install Rust with [rustup](https://rustup.rs); Cody Reverb builds with the current stable Rust. On Linux, the plugin's window will need the libraries of X11, XCB and OpenGL: `utils/install-linux-deps.sh` installs them on Ubuntu and Debian, as CI does. The checks need some tools:
+Install Rust with [rustup](https://rustup.rs); Cody Reverb builds with the current stable Rust. On Linux, the plugin's window needs the libraries of X11, XCB and OpenGL: `utils/install-linux-deps.sh` installs them on Ubuntu and Debian, as CI does. The checks need some tools:
 
 ```sh
 rustup component add llvm-tools-preview
@@ -53,11 +53,18 @@ cargo xtask measure rev_bass=1 rev_damping=0
 
 All of them run in release mode, which also shows the load: `time cargo xtask render target/ir.wav --seconds 60` processes a minute of audio at 48 kHz. On one core of a cloud development container it took 1.9 s, about 3 % of the core, and four times as long at 192 kHz.
 
+## Screenshots
+
+`make screenshots` takes pictures of the window, in English and German, without a DAW and without a graphics card, as CI does in `screenshots.yml`, and writes them to `target/screenshots`: `en-main.png`, `de-main.png`, and those of the details, the EQ and the about window. It needs Linux and the tools from `utils/install-linux-deps.sh --screenshots`.
+
+`utils/screenshots.sh` builds `screenshots/`, the plugin as a standalone program with nih-plug's host for standalone plugins, runs it on Xvfb, drawn by Mesa's software OpenGL, clicks through the tabs with xdotool and takes the pictures with ImageMagick. nih-plug's window asks for a framebuffer with sRGB, which Mesa doesn't offer under Xvfb, so the script builds with a copy of nih-plug at the pinned commit that asks for one without; egui turns the conversion off anyway. Where it clicks follows the header in `crates/cody-reverb/src/editor.rs`: move the points in the script when the header changes.
+
 ## Dependencies
 
-- **nih-plug from AudioRef's fork:** nih-plug isn't on crates.io, and its upstream is in maintenance mode, so Cody Reverb uses AudioRef's fork, [FionaPreroll/nih-plug](https://github.com/FionaPreroll/nih-plug), branch `main`, pinned in `Cargo.toml` to the same commit as AudioRef. The fork has these fixes over upstream: the CLAP state's length prefix isn't trusted, the host is asked to rescan the parameters after it loaded state, VST3 hands the plugin the process mode the host just set, and egui hands the host the keys it doesn't use. `deny.toml` allows exactly the fork and the git repositories it pins itself: clap-sys, vst3-sys and reflink, later baseview and egui-baseview for the window.
+- **nih-plug from AudioRef's fork:** nih-plug isn't on crates.io, and its upstream is in maintenance mode, so Cody Reverb uses AudioRef's fork, [FionaPreroll/nih-plug](https://github.com/FionaPreroll/nih-plug), branch `main`, pinned in `Cargo.toml` to the same commit as AudioRef. The fork has these fixes over upstream: the CLAP state's length prefix isn't trusted, the host is asked to rescan the parameters after it loaded state, VST3 hands the plugin the process mode the host just set, and egui hands the host the keys it doesn't use. `deny.toml` allows exactly the fork and the git repositories it pins itself: clap-sys, vst3-sys and reflink, and baseview and egui-baseview for the window.
 - **GPLv3:** nih-plug is ISC, its VST3 bindings (vst3-sys) are GPLv3, so Cody Reverb is GPL-3.0-only.
 - **atty:** nih-plug's logger, nih_log, depends on atty, which is unmaintained (RUSTSEC-2024-0375). It only asks whether stderr is a terminal; `deny.toml` ignores the advisory until nih-plug drops it.
+- **ttf-parser:** egui reads its fonts with ttf-parser, which is unmaintained (RUSTSEC-2026-0192). It reads only the fonts built into the plugin, never one from outside; `deny.toml` ignores the advisory until egui moves to skrifa. egui's fonts come under the Ubuntu Font Licence and the SIL Open Font License, which `deny.toml` allows for them only.
 - **vst3-sys and Rust 1.99:** the macros of vst3-sys end expressions with a semicolon, which Rust 1.99 warns of (`semicolon_in_expressions_from_non_local_macros`) and a later Rust will refuse. `crates/cody-reverb` allows the warning; it needs a fix in vst3-sys before Rust turns it into an error.
 - **xtask only:** [hound](https://crates.io/crates/hound) writes the rendered WAV files and [anyhow](https://crates.io/crates/anyhow) carries the errors of the tasks, as in nih-plug's xtask. Neither is part of the plugin.
 - **Pure Rust:** the plugin links no C or C++ libraries. Tools only for development may, e.g. libFuzzer for the fuzz targets.
@@ -81,6 +88,7 @@ Dependabot doesn't move nih-plug, which is pinned to a git commit. To take in ne
 | `deny.yml`, `audit.yml` | pull requests, `main`, weekly | the dependencies, with cargo-deny and cargo-audit |
 | `codeql.yml` | pull requests, `main`, weekly | CodeQL's analysis of the Rust code and of the workflows |
 | `zizmor.yml` | pull requests, `main`, weekly | the workflows, with zizmor: e.g. template injection, permissions, known vulnerable actions |
+| `screenshots.yml` | pull requests, `main` | the window opens, drawn on Xvfb, in English and German; the pictures are an artifact of the run, see [Screenshots](#screenshots) |
 | `release.yml` | pull requests, `main`, version tags | the tests and the VST3 and CLAP bundles on Windows, macOS (universal, signed ad hoc) and Linux, the CLAP bundles checked with clap-validator, the VST3 bundles with pluginval at strictness 10; publishes them for `main` as the pre-release `snapshot` and for version tags as releases, see [Changelog and versions](#changelog-and-versions) |
 
 clap-validator and pluginval are pinned in `release.yml` (pluginval's archives by their SHA-256), as Dependabot doesn't update them. clap-validator runs all its tests.

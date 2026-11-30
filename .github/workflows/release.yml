@@ -127,7 +127,7 @@ jobs:
           fi
       - name: Check the VST3 bundle (pluginval)
         # The strictest level, without the tests that open the plugin's window, as the runners
-        # have no display and the plugin has no window yet.
+        # have no display; screenshots.yml opens it on Xvfb.
         run: |
           "$PLUGINVAL_EXE" --strictness-level 10 --skip-gui-tests --validate-in-process \
             --validate target/bundled/CodyReverb.vst3

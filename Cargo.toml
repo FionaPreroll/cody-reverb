@@ -22,6 +22,10 @@ cody-reverb-core = { path = "crates/cody-reverb-core" }
 # nih-plug isn't on crates.io: the fork of AudioRef, pinned to a commit of its branch `main`, the
 # same as AudioRef's, see Dependencies in docs/DEVELOPMENT.md. Keep the revisions the same.
 nih_plug = { git = "https://github.com/FionaPreroll/nih-plug.git", rev = "42b818b5b7db8eff5d894918d9a82d74ca47a0e5", default-features = false, features = ["vst3"] }
+# The window: egui through nih-plug's adapter, from the same fork and commit, with the workaround
+# that gives the window the keyboard focus while it edits text, see Dependencies in
+# docs/DEVELOPMENT.md.
+nih_plug_egui = { git = "https://github.com/FionaPreroll/nih-plug.git", rev = "42b818b5b7db8eff5d894918d9a82d74ca47a0e5", features = ["keyboard_focus_workaround"] }
 nih_plug_xtask = { git = "https://github.com/FionaPreroll/nih-plug.git", rev = "42b818b5b7db8eff5d894918d9a82d74ca47a0e5" }
 sys-locale = "0.3.2"
 # Only for xtask: its errors, as those of nih_plug_xtask, and WAV files of the rendered sound.

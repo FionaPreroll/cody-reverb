@@ -107,6 +107,24 @@ impl Order {
         index
     }
 
+    /// The order with the place at a position moved one earlier, or one later; at the start or
+    /// the end it stays.
+    #[must_use]
+    pub fn moved(&self, position: usize, earlier: bool) -> Self {
+        let other = if earlier {
+            position.checked_sub(1)
+        } else {
+            Some(position + 1).filter(|p| *p < SLOTS)
+        };
+        let mut slots = self.0;
+        if let Some(other) = other
+            && position < SLOTS
+        {
+            slots.swap(position, other);
+        }
+        Self(slots)
+    }
+
     /// The places, from first to last.
     #[must_use]
     pub fn slots(&self) -> [Slot; SLOTS] {
@@ -322,6 +340,18 @@ mod tests {
         slots.reverse();
         assert_eq!(Order::from_slots(slots), Some(Order::from_index(119)));
         assert_eq!(Order::from_slots([Slot::Reverb; super::SLOTS]), None);
+    }
+
+    #[test]
+    fn places_move_within_the_order() {
+        let order = Order::default();
+        let later = order.moved(0, false);
+        assert_eq!(later.slots()[..2], [Slot::Degrade, Slot::Reverb]);
+        assert_eq!(later.moved(1, true), order);
+        // At the ends, and beyond them, it stays.
+        assert_eq!(order.moved(0, true), order);
+        assert_eq!(order.moved(4, false), order);
+        assert_eq!(order.moved(9, true), order);
     }
 
     #[test]
