@@ -1,14 +1,14 @@
 # Architecture
 
-How Cody Reverb is built inside: its crates, its threads and the path of the signal. So far the plugin is the reverb with its pre-delay, echoes and ducking, an output level and a bypass. The effects, the EQs and the window come next, in the crates described here.
+How Cody Reverb is built inside: its crates, its threads and the path of the signal. So far the plugin is the reverb with its pre-delay, echoes and ducking, four effects in an order of the user's choice, an EQ before and after them, dry/wet, wet level, output level and bypass. The window and the presets come next, in the crates described here.
 
 ## Crates
 
 | Crate | Holds | Depends on |
 |---|---|---|
-| `crates/cody-reverb-core` | The logic as plain Rust: the building blocks of the signal processing (`dsp`), the reverb (`reverb`), the processing of the plugin (`engine`), the output level and its fades (`gain`), the parameter model (`params`), the texts (`i18n`) and the measurements of the sound (`analysis`). Later also the effects, the EQs, the chain with its order and the presets. | No crate with plugin APIs, GUI or I/O; `make lint` checks it |
+| `crates/cody-reverb-core` | The logic as plain Rust: the building blocks of the signal processing (`dsp`), the reverb (`reverb`), the effects (`effects`), the EQs (`eq`), the chain with its order (`chain`), the processing of the plugin (`engine`), the output level and its fades (`gain`), the parameter model (`params`), the texts (`i18n`) and the measurements of the sound (`analysis`). Later also the presets. | No crate with plugin APIs, GUI or I/O; `make lint` checks it |
 | `crates/cody-reverb` | The plugin: nih-plug, the host parameters built from the parameter model, and the language of the system. Later also the window, the background thread for preset files, and the saved state. | `cody-reverb-core`, nih-plug, sys-locale |
-| `xtask` | The bundler, `cargo xtask bundle cody-reverb --release`, and the offline rendering and measuring of the sound, `cargo xtask render` and `cargo xtask measure`, see [DEVELOPMENT.md](DEVELOPMENT.md#rendering-and-measuring). | nih-plug's xtask, `cody-reverb-core`, hound, anyhow |
+| `xtask` | The bundler, `cargo xtask bundle cody-reverb --release`, and the offline rendering, measuring and benchmarking of the sound, `cargo xtask render`, `measure` and `bench`, see [DEVELOPMENT.md](DEVELOPMENT.md#rendering-and-measuring). | nih-plug's xtask, `cody-reverb-core`, hound, anyhow |
 
 The core can be tested without a host, to 100 % of its lines and functions. The plugin crate only translates between nih-plug and the core.
 
@@ -18,10 +18,17 @@ So far only the host's threads run the plugin's code. The audio thread runs `pro
 
 ## The signal
 
-Stereo in, stereo out, with a latency of 0 samples. The engine (`cody_reverb_core::engine::Engine`) runs each sample through the reverb, then the output level, with the bypass around both:
+Stereo in, stereo out, with a latency of 0 samples. The engine (`cody_reverb_core::engine::Engine`) sends the input two ways, dry and through the wet path, and mixes them by the dry/wet, linearly, as the wet path holds the dry signal too, e.g. in the reverb's own mix; then the output level, with the bypass faded around all of it:
 
 ```text
-in ─┬─ pre-delay ─┬─ diffuser ─ (freeze) ─ network ─┬─ + ─ width ─ ducking ─ wet ─┬─ level ─ bypass ─ out
+in ─┬─ pre-EQ ─ chain: reverb, degrade, flanger, chorus, distortion, in their order ─ post-EQ ─ wet level ─┬─ dry/wet ─ level ─ bypass ─ out
+    └────────────────────────────────────────────── dry ─────────────────────────────────────────────────┘
+```
+
+The reverb inside the chain:
+
+```text
+in ─┬─ pre-delay ─┬─ diffuser ─ (freeze) ─ network ─┬─ + ─ width ─ ducking ─ wet ─┬─ out
     │             └──────────── echo mix ───────────│──┘                          │
     └──────────────────────────────── dry ──────────┴───────────────────────────────┘
 ```
@@ -38,21 +45,32 @@ in ─┬─ pre-delay ─┬─ diffuser ─ (freeze) ─ network ─┬─ + �
 6. **Mix:** dry and wet at equal power, `cos` and `sin` of the mix times 90°.
 7. **Output level and bypass** (`gain`): the level from −24 to +12 dB, and the bypass to the unprocessed input, each faded over 20 ms.
 
+### Effects, EQs and the chain
+
+Each effect (`effects`) has its own mix and a switch that fades over 20 ms; once off, it passes the signal through and costs almost nothing, but the flanger's loop and the chorus's lines take in the signal on, so switching them on doesn't start with silence, which would click once the delayed signal arrives.
+
+- **Degrade:** holds the signal at a sample rate from 500 Hz to 48 kHz, without a filter, so it aliases as old samplers do, and rounds it to 2 to 24 bits. What folds back depends on the host's rate, so degrade sounds a little brighter at 192 kHz than at 44.1 kHz, the one part of the plugin that does.
+- **Flanger:** a delay from 0.3 ms that sweeps by up to 5 ms with a sine, fed back from −95 to 95 %, the right channel a quarter of a period ahead.
+- **Chorus:** three voices per channel, delays of 12 to 23 ms that sines move by up to 10 ms, other delays and phases on the right.
+- **Distortion:** a shape from soft (tanh) to hard (clipping) at four times the sample rate, through two doublings by polyphase IIR halfbands after HIIR (8 coefficients for the outer, 4 for the inner doubling, about 100 dB each), with first-order antiderivative antialiasing (Parker, Zavalishin and Le Bivic, DAFx 2016; Bilbao et al., IEEE SPL 2017). A highpass before and a lowpass after it, f64 state-variable filters; dry and wet are mixed at four times the rate, with the same half-sample delay. The output is lowered by half the drive in dB.
+- **EQs** (`eq`), before and after the effects: a low cut and a high cut (12 dB per octave, Butterworth) and a bass and a treble shelf, matched biquads after Vicanek (2016), as in AudioRef, so they keep their shape up to half the sample rate at every rate. They run as TPT state-variable filters with the same response, whose coefficients follow from the biquad's, as the direct forms click while their coefficients move. At the ends of their ranges the cuts are off and fade out over the last third of an octave before, through the filters' output weights, whose state runs on.
+- **Chain** (`chain`): the reverb and the four effects in one of the 120 orders, a parameter that holds the order's index (its Lehmer code). A new order fades the chain's output to its input over 10 ms, switches, and fades back.
+
 Every length, time and rate is set in seconds or Hz and converted with the sample rate, so the reverb sounds the same at every rate from 44.1 to 192 kHz; `tests/decay.rs` checks the reverberation time of each octave band at 44.1, 48, 96 and 192 kHz.
 
 ### Smoothing
 
 No parameter clicks when it jumps from one end of its range to the other (`tests/clicks.rs`):
 
-- The mix, the width, the echo mix, the size and the input of the network are smoothed sample by sample, the size by two smoothers in series, so its change, which bends the pitch while the lines grow or shrink, starts without a kink.
-- The decay, the diffusion, the modulation depth, the echo feedback and the ducking are smoothed and updated every 0.5 ms. Between two updates, the gains and the coefficients of the lines, the diffusion and the depth move linearly, sample by sample, as steps in a feedback loop would sound like a zipper. Times and frequencies are smoothed as their logarithms, so they move in even ratios.
+- The mix, the width, the echo mix, the size and the input of the network are smoothed sample by sample, the size by two smoothers in series (`dsp::smooth::Glide`), so its change, which bends the pitch while the lines grow or shrink, starts without a kink; so are the depths of the flanger and the chorus.
+- The decay, the diffusion, the modulation depth, the echo feedback, the ducking, the EQs and the distortion's filters are smoothed and updated every 0.5 ms. Between two updates, the gains and the coefficients of the lines, the diffusion, the depth and the EQs move linearly, sample by sample, as steps would sound like a zipper. Times and frequencies are smoothed as their logarithms, so they move in even ratios.
 - Once the smoothers have settled, the updates leave the network alone.
 
 ### Numbers
 
 The signal is f32, coefficients are computed in f64. Every delay line and every state of a recursive filter flushes values below 10⁻²⁰ (−400 dB) to 0 (`dsp::flush`): a decaying loop would otherwise reach the subnormal numbers within seconds, which slow most processors down many times, should the host not flush them itself. Input that is NaN or infinite becomes 0 before it reaches the reverb.
 
-The reverb tells the host how long its tail lasts after the input stopped, until it is 90 dB down: the pre-delay and its echoes, then 1.5 times the longest reverberation time; while frozen, it asks to be kept running.
+The reverb tells the host how long its tail lasts after the input stopped, until it is 90 dB down: the pre-delay and its echoes, then 1.5 times the longest reverberation time, and a tenth of a second for the effects; while frozen, it asks to be kept running.
 
 ## Parameters
 
@@ -80,6 +98,23 @@ The parameter model is in `cody_reverb_core::params`: each parameter's ID, range
 | `rev_duck_release` | Ducking release, Ducking-Freigabe | 20 to 2000 ms, logarithmic | 250 ms |
 | `rev_width` | Width, Breite | 0 to 200 % | 100 % |
 | `rev_freeze` | Freeze, Einfrieren | on, off | off |
+| `dry_wet` | Dry/wet, Trocken/Nass | 0 to 100 % | 100 % |
+| `wet_gain` | Wet level, Nass-Pegel | −24 to +12 dB | 0 dB |
+| `fx_order` | Effect order, Effektreihenfolge | 0 to 119, shown as the names in their order | 0: reverb, degrade, flanger, chorus, distortion |
+| `deg_on`, `deg_mix` | Degrade, Bitcrusher; and its mix | on, off; 0 to 100 % | off; 100 % |
+| `deg_rate`, `deg_bits` | Degrade rate, Bitcrusher Rate; Degrade bits, Bitcrusher Bits | 500 Hz to 48 kHz, logarithmic; 2 to 24 bits | 11025 Hz; 8 bits |
+| `fl_on`, `fl_mix` | Flanger, Flanger; and its mix | on, off; 0 to 100 % | off; 50 % |
+| `fl_rate`, `fl_depth`, `fl_feedback` | Flanger rate, depth, feedback | 0.02 to 5 Hz, logarithmic; 0 to 100 %; −95 to 95 % | 0.25 Hz; 60 %; 50 % |
+| `ch_on`, `ch_mix` | Chorus, Chorus; and its mix | on, off; 0 to 100 % | off; 50 % |
+| `ch_rate`, `ch_depth` | Chorus rate, depth | 0.05 to 5 Hz, logarithmic; 0 to 10 ms | 0.6 Hz; 3 ms |
+| `dist_on`, `dist_mix` | Distortion, Verzerrung; and its mix | on, off; 0 to 100 % | off; 100 % |
+| `dist_drive`, `dist_hardness` | Distortion drive, hardness | 0 to 36 dB; 0 (soft) to 100 % (hard) | 12 dB; 0 % |
+| `dist_low_cut`, `dist_high_cut` | Distortion low cut, high cut | 20 Hz (off) to 2 kHz; 1 kHz to 20 kHz (off), logarithmic | off; off |
+| `pre_eq_on`, `post_eq_on` | Pre-EQ, Vor-EQ; Post-EQ, Nach-EQ | on, off | off |
+| `pre_low_cut`, `post_low_cut` | Pre-EQ, Post-EQ low cut | 20 Hz (off) to 2 kHz, logarithmic | off |
+| `pre_bass_freq`, `pre_bass`, `post_…` | Pre-EQ, Post-EQ bass frequency and bass | 50 Hz to 1 kHz, logarithmic; −18 to +18 dB | 200 Hz; 0 dB |
+| `pre_treble_freq`, `pre_treble`, `post_…` | Pre-EQ, Post-EQ treble frequency and treble | 1 to 16 kHz, logarithmic; −18 to +18 dB | 5 kHz; 0 dB |
+| `pre_high_cut`, `post_high_cut` | Pre-EQ, Post-EQ high cut | 1 kHz to 20 kHz (off), logarithmic | off |
 
 Parameter IDs never change, as hosts save projects by them; the names and values are in the system's language (`cody_reverb::system_lang`), and a project saved in one language opens in the other. The plugin's IDs, `CLAP_ID` and `VST3_CLASS_ID` in `crates/cody-reverb`, never change either.
 
@@ -93,3 +128,6 @@ What the tests hold the reverb to:
 - The bass and the damping shape the bands: twice the time gives about twice the time an octave below the low crossover; a tenth of it a tenth an octave above the high crossover. The shelves are second-order, so the middle band stays within 15 % even at the strongest damping; a second stage of the attenuation filter, a graphic EQ, could correct the rest.
 - The level follows the time, 3 dB for twice the time, and changes by less than 1.5 dB over the sizes.
 - The tail ends in zeros, not in subnormal numbers; frozen, it keeps its level and takes no new input.
+- What the distortion folds back into the band from 20 Hz to 20 kHz stays at least 80 dB below a tone at 44.1 kHz up to a drive of 24 dB, whatever the hardness, 95 dB for the soft shape at 36 dB, and 70 dB for hard clipping at 36 dB, which makes almost a square wave of it.
+- No parameter clicks when it jumps from one end of its range to the other (`tests/clicks.rs`): the peak of the output's second difference after the jump stays below three times that before it, beyond what a rise of the level explains. The degrade and the distortion's drive and hardness are left out, as they sharpen the wave by design.
+- The load, by `cargo xtask bench` on one core of a cloud development container: 2.9 % at 48 kHz with the defaults, 6.4 % with every effect and EQ on, mostly the distortion's oversampling; about four times that at 192 kHz.

@@ -82,11 +82,83 @@ pub enum Param {
     Width,
     /// Holds the reverb forever and takes no new input.
     Freeze,
+    /// The share of the processed signal against the input, after the effects.
+    DryWet,
+    /// The level of the processed signal, in dB.
+    WetGain,
+    /// The order of the reverb and the effects in the chain.
+    Order,
+    /// Switches the degrade on.
+    DegradeOn,
+    /// The share of the degraded signal.
+    DegradeMix,
+    /// The sample rate the degrade holds the signal at.
+    DegradeRate,
+    /// The bits the degrade rounds the signal to.
+    DegradeBits,
+    /// Switches the flanger on.
+    FlangerOn,
+    /// The share of the flanger's delayed signal.
+    FlangerMix,
+    /// How fast the flanger sweeps.
+    FlangerRate,
+    /// How far the flanger sweeps.
+    FlangerDepth,
+    /// How much of the flanger's delayed signal feeds back.
+    FlangerFeedback,
+    /// Switches the chorus on.
+    ChorusOn,
+    /// The share of the chorus's voices.
+    ChorusMix,
+    /// How fast the chorus's voices drift.
+    ChorusRate,
+    /// How far the chorus's voices drift.
+    ChorusDepth,
+    /// Switches the distortion on.
+    DistortionOn,
+    /// The share of the distorted signal.
+    DistortionMix,
+    /// The gain into the distortion's shape.
+    DistortionDrive,
+    /// From a soft to a hard distortion.
+    DistortionHardness,
+    /// The highpass before the distortion.
+    DistortionLowCut,
+    /// The lowpass after the distortion.
+    DistortionHighCut,
+    /// Switches the EQ before the effects on.
+    PreEqOn,
+    /// The low cut of the EQ before the effects.
+    PreLowCut,
+    /// The frequency of the bass shelf of the EQ before the effects.
+    PreBassFrequency,
+    /// The gain of the bass shelf of the EQ before the effects.
+    PreBass,
+    /// The frequency of the treble shelf of the EQ before the effects.
+    PreTrebleFrequency,
+    /// The gain of the treble shelf of the EQ before the effects.
+    PreTreble,
+    /// The high cut of the EQ before the effects.
+    PreHighCut,
+    /// Switches the EQ after the effects on.
+    PostEqOn,
+    /// The low cut of the EQ after the effects.
+    PostLowCut,
+    /// The frequency of the bass shelf of the EQ after the effects.
+    PostBassFrequency,
+    /// The gain of the bass shelf of the EQ after the effects.
+    PostBass,
+    /// The frequency of the treble shelf of the EQ after the effects.
+    PostTrebleFrequency,
+    /// The gain of the treble shelf of the EQ after the effects.
+    PostTreble,
+    /// The high cut of the EQ after the effects.
+    PostHighCut,
 }
 
 impl Param {
     /// All parameters, in the order the plugin lists them.
-    pub const ALL: [Self; 20] = [
+    pub const ALL: [Self; 56] = [
         Self::Output,
         Self::Bypass,
         Self::Mix,
@@ -107,6 +179,42 @@ impl Param {
         Self::DuckRelease,
         Self::Width,
         Self::Freeze,
+        Self::DryWet,
+        Self::WetGain,
+        Self::Order,
+        Self::DegradeOn,
+        Self::DegradeMix,
+        Self::DegradeRate,
+        Self::DegradeBits,
+        Self::FlangerOn,
+        Self::FlangerMix,
+        Self::FlangerRate,
+        Self::FlangerDepth,
+        Self::FlangerFeedback,
+        Self::ChorusOn,
+        Self::ChorusMix,
+        Self::ChorusRate,
+        Self::ChorusDepth,
+        Self::DistortionOn,
+        Self::DistortionMix,
+        Self::DistortionDrive,
+        Self::DistortionHardness,
+        Self::DistortionLowCut,
+        Self::DistortionHighCut,
+        Self::PreEqOn,
+        Self::PreLowCut,
+        Self::PreBassFrequency,
+        Self::PreBass,
+        Self::PreTrebleFrequency,
+        Self::PreTreble,
+        Self::PreHighCut,
+        Self::PostEqOn,
+        Self::PostLowCut,
+        Self::PostBassFrequency,
+        Self::PostBass,
+        Self::PostTrebleFrequency,
+        Self::PostTreble,
+        Self::PostHighCut,
     ];
 
     /// The parameter's name in a language.
@@ -140,6 +248,42 @@ impl Param {
             Self::DuckRelease => "Ducking release",
             Self::Width => "Width",
             Self::Freeze => "Freeze",
+            Self::DryWet => "Dry/wet",
+            Self::WetGain => "Wet level",
+            Self::Order => "Effect order",
+            Self::DegradeOn => "Degrade",
+            Self::DegradeMix => "Degrade mix",
+            Self::DegradeRate => "Degrade rate",
+            Self::DegradeBits => "Degrade bits",
+            Self::FlangerOn => "Flanger",
+            Self::FlangerMix => "Flanger mix",
+            Self::FlangerRate => "Flanger rate",
+            Self::FlangerDepth => "Flanger depth",
+            Self::FlangerFeedback => "Flanger feedback",
+            Self::ChorusOn => "Chorus",
+            Self::ChorusMix => "Chorus mix",
+            Self::ChorusRate => "Chorus rate",
+            Self::ChorusDepth => "Chorus depth",
+            Self::DistortionOn => "Distortion",
+            Self::DistortionMix => "Distortion mix",
+            Self::DistortionDrive => "Distortion drive",
+            Self::DistortionHardness => "Distortion hardness",
+            Self::DistortionLowCut => "Distortion low cut",
+            Self::DistortionHighCut => "Distortion high cut",
+            Self::PreEqOn => "Pre-EQ",
+            Self::PreLowCut => "Pre-EQ low cut",
+            Self::PreBassFrequency => "Pre-EQ bass frequency",
+            Self::PreBass => "Pre-EQ bass",
+            Self::PreTrebleFrequency => "Pre-EQ treble frequency",
+            Self::PreTreble => "Pre-EQ treble",
+            Self::PreHighCut => "Pre-EQ high cut",
+            Self::PostEqOn => "Post-EQ",
+            Self::PostLowCut => "Post-EQ low cut",
+            Self::PostBassFrequency => "Post-EQ bass frequency",
+            Self::PostBass => "Post-EQ bass",
+            Self::PostTrebleFrequency => "Post-EQ treble frequency",
+            Self::PostTreble => "Post-EQ treble",
+            Self::PostHighCut => "Post-EQ high cut",
         }
     }
 
@@ -165,6 +309,83 @@ impl Param {
             Self::DuckRelease => "Ducking-Freigabe",
             Self::Width => "Breite",
             Self::Freeze => "Einfrieren",
+            Self::DryWet => "Trocken/Nass",
+            Self::WetGain => "Nass-Pegel",
+            Self::Order => "Effektreihenfolge",
+            Self::DegradeOn => "Bitcrusher",
+            Self::DegradeMix => "Bitcrusher Mischung",
+            Self::DegradeRate => "Bitcrusher Rate",
+            Self::DegradeBits => "Bitcrusher Bits",
+            Self::FlangerOn => "Flanger",
+            Self::FlangerMix => "Flanger Mischung",
+            Self::FlangerRate => "Flanger Rate",
+            Self::FlangerDepth => "Flanger Tiefe",
+            Self::FlangerFeedback => "Flanger Rückkopplung",
+            Self::ChorusOn => "Chorus",
+            Self::ChorusMix => "Chorus Mischung",
+            Self::ChorusRate => "Chorus Rate",
+            Self::ChorusDepth => "Chorus Tiefe",
+            Self::DistortionOn => "Verzerrung",
+            Self::DistortionMix => "Verzerrung Mischung",
+            Self::DistortionDrive => "Verzerrung Stärke",
+            Self::DistortionHardness => "Verzerrung Härte",
+            Self::DistortionLowCut => "Verzerrung Hochpass",
+            Self::DistortionHighCut => "Verzerrung Tiefpass",
+            Self::PreEqOn => "Vor-EQ",
+            Self::PreLowCut => "Vor-EQ Hochpass",
+            Self::PreBassFrequency => "Vor-EQ Bass-Frequenz",
+            Self::PreBass => "Vor-EQ Bass",
+            Self::PreTrebleFrequency => "Vor-EQ Höhen-Frequenz",
+            Self::PreTreble => "Vor-EQ Höhen",
+            Self::PreHighCut => "Vor-EQ Tiefpass",
+            Self::PostEqOn => "Nach-EQ",
+            Self::PostLowCut => "Nach-EQ Hochpass",
+            Self::PostBassFrequency => "Nach-EQ Bass-Frequenz",
+            Self::PostBass => "Nach-EQ Bass",
+            Self::PostTrebleFrequency => "Nach-EQ Höhen-Frequenz",
+            Self::PostTreble => "Nach-EQ Höhen",
+            Self::PostHighCut => "Nach-EQ Tiefpass",
+        }
+    }
+}
+
+/// The places of the chain: the reverb and the four effects, in an order of the user's choice.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum Slot {
+    /// The reverb.
+    Reverb,
+    /// The degrade.
+    Degrade,
+    /// The flanger.
+    Flanger,
+    /// The chorus.
+    Chorus,
+    /// The distortion.
+    Distortion,
+}
+
+impl Slot {
+    /// All places, in the chain's first order.
+    pub const ALL: [Self; 5] = [
+        Self::Reverb,
+        Self::Degrade,
+        Self::Flanger,
+        Self::Chorus,
+        Self::Distortion,
+    ];
+
+    /// The place's name in a language.
+    #[must_use]
+    pub fn name(self, lang: Lang) -> &'static str {
+        match (lang, self) {
+            (Lang::En, Self::Reverb) => "Reverb",
+            (Lang::De, Self::Reverb) => "Hall",
+            (Lang::En, Self::Degrade) => "Degrade",
+            (Lang::De, Self::Degrade) => "Bitcrusher",
+            (_, Self::Flanger) => "Flanger",
+            (_, Self::Chorus) => "Chorus",
+            (Lang::En, Self::Distortion) => "Distortion",
+            (Lang::De, Self::Distortion) => "Verzerrung",
         }
     }
 }
@@ -196,7 +417,7 @@ impl Switch {
 
 #[cfg(test)]
 mod tests {
-    use super::{Lang, Param, Switch};
+    use super::{Lang, Param, Slot, Switch};
     use std::collections::HashSet;
 
     #[test]
@@ -222,6 +443,15 @@ mod tests {
         }
         assert_eq!(Param::Output.name(Lang::De), "Ausgang");
         assert_eq!(Param::Bypass.name(Lang::En), "Bypass");
+    }
+
+    #[test]
+    fn places_have_names_in_every_language() {
+        for lang in Lang::ALL {
+            let names: HashSet<&str> = Slot::ALL.iter().map(|slot| slot.name(lang)).collect();
+            assert_eq!(names.len(), Slot::ALL.len());
+        }
+        assert_eq!(Slot::Reverb.name(Lang::De), "Hall");
     }
 
     #[test]

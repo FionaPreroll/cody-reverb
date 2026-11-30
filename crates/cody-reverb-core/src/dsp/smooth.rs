@@ -75,9 +75,87 @@ impl Smoother {
     }
 }
 
+/// Two smoothers in series, for values whose speed of change is heard, e.g. a delay's length,
+/// whose change bends the pitch: the change starts and ends without a kink, so a jump glides.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Glide {
+    first: Smoother,
+    second: Smoother,
+}
+
+impl Glide {
+    /// A glide that rests at `value` and follows changes at once until its time is set.
+    #[must_use]
+    pub fn new(value: f32) -> Self {
+        Self {
+            first: Smoother::new(value),
+            second: Smoother::new(value),
+        }
+    }
+
+    /// Sets the time constant of each of the two smoothers, in seconds, for a number of updates
+    /// per second.
+    pub fn set_time(&mut self, seconds: f32, updates_per_second: f32) {
+        self.first.set_time(seconds, updates_per_second);
+        self.second.set_time(seconds, updates_per_second);
+    }
+
+    /// Sets the value to glide to.
+    pub fn set_target(&mut self, target: f32) {
+        self.first.set_target(target);
+    }
+
+    /// The value glided to.
+    #[must_use]
+    pub fn target(&self) -> f32 {
+        self.first.target()
+    }
+
+    /// Jumps to the target.
+    pub fn snap(&mut self) {
+        self.first.snap();
+        self.second.set_target(self.first.value());
+        self.second.snap();
+    }
+
+    /// The current value.
+    #[must_use]
+    pub fn value(&self) -> f32 {
+        self.second.value()
+    }
+
+    /// Moves one update on and returns the new value.
+    pub fn next_value(&mut self) -> f32 {
+        let first = self.first.next_value();
+        self.second.set_target(first);
+        self.second.next_value()
+    }
+}
+
 #[cfg(test)]
 mod tests {
-    use super::Smoother;
+    use super::{Glide, Smoother};
+
+    #[test]
+    fn a_glide_starts_without_a_kink() {
+        let mut glide = Glide::new(0.0);
+        glide.set_time(0.01, 1_000.0);
+        glide.set_target(1.0);
+        let steps: Vec<f32> = (0..3).map(|_| glide.next_value()).collect();
+        // The second step is larger than the first: the speed rises from 0.
+        assert!(
+            steps[0] > 0.0 && steps[1] - steps[0] > steps[0],
+            "{steps:?}"
+        );
+        for _ in 0..1_000 {
+            glide.next_value();
+        }
+        assert!((glide.value() - 1.0).abs() < 1e-3);
+        assert!((glide.target() - 1.0).abs() < f32::EPSILON);
+        glide.set_target(-2.0);
+        glide.snap();
+        assert!((glide.value() + 2.0).abs() < f32::EPSILON);
+    }
 
     #[test]
     fn without_a_time_it_follows_at_once() {

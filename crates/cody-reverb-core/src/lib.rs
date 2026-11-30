@@ -6,8 +6,11 @@
 //! are only crates without plugin APIs, GUI or I/O; `make lint` checks that.
 
 pub mod analysis;
+pub mod chain;
 pub mod dsp;
+pub mod effects;
 pub mod engine;
+pub mod eq;
 pub mod gain;
 pub mod i18n;
 pub mod params;

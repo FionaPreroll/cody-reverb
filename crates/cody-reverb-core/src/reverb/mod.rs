@@ -30,7 +30,7 @@ pub mod predelay;
 use core::f32::consts::FRAC_PI_2;
 
 use crate::dsp::envelope::Envelope;
-use crate::dsp::smooth::Smoother;
+use crate::dsp::smooth::{Glide, Smoother};
 use crate::dsp::{capacity, gain_to_db, samples};
 use crate::gain::db_to_gain;
 use crate::i18n::Param;
@@ -287,9 +287,8 @@ impl Controls {
 /// The smoothers of the settings that change sample by sample.
 #[derive(Debug, Clone, Copy, PartialEq)]
 struct Gains {
-    /// The size factor, smoothed twice: `size` follows the setting, `size_glide` follows `size`.
-    size: Smoother,
-    size_glide: Smoother,
+    /// The size factor, which glides.
+    size: Glide,
     dry: Smoother,
     wet: Smoother,
     echo: Smoother,
@@ -301,8 +300,7 @@ struct Gains {
 impl Gains {
     fn new(sample_rate: f32) -> Self {
         let mut gains = Self {
-            size: Smoother::new(1.0),
-            size_glide: Smoother::new(1.0),
+            size: Glide::new(1.0),
             dry: Smoother::new(1.0),
             wet: Smoother::new(0.0),
             echo: Smoother::new(0.0),
@@ -313,14 +311,11 @@ impl Gains {
             smoother.set_time(SMOOTH_SECONDS, sample_rate);
         }
         gains.size.set_time(SIZE_SECONDS, sample_rate);
-        gains.size_glide.set_time(SIZE_SECONDS, sample_rate);
         gains
     }
 
-    fn all(&mut self) -> [&mut Smoother; 7] {
+    fn all(&mut self) -> [&mut Smoother; 5] {
         [
-            &mut self.size,
-            &mut self.size_glide,
             &mut self.dry,
             &mut self.wet,
             &mut self.echo,
@@ -332,7 +327,6 @@ impl Gains {
     fn set(&mut self, settings: &Settings) {
         let angle = settings.mix * FRAC_PI_2;
         self.size.set_target(size_factor(settings.size));
-        self.size_glide.set_target(self.size.target());
         self.dry.set_target(angle.cos());
         self.wet.set_target(angle.sin());
         self.echo.set_target(settings.echo_mix);
@@ -341,6 +335,7 @@ impl Gains {
     }
 
     fn snap(&mut self) {
+        self.size.snap();
         for smoother in self.all() {
             smoother.snap();
         }
@@ -494,7 +489,7 @@ impl Reverb {
             high_crossover: controls.log_high_crossover.value().exp(),
             hold: controls.hold.value(),
         };
-        let size = self.gains.size_glide.value();
+        let size = self.gains.size.value();
         if self.applied_decay != Some((decay, size)) {
             self.fdn.set_decay(&decay, size);
             self.applied_decay = Some((decay, size));
@@ -540,11 +535,7 @@ impl Reverb {
         self.countdown = self.countdown.saturating_sub(1);
 
         let gains = &mut self.gains;
-        let size = {
-            let follow = gains.size.next_value();
-            gains.size_glide.set_target(follow);
-            gains.size_glide.next_value()
-        };
+        let size = gains.size.next_value();
         let (delayed_left, delayed_right) = self.pre_delay.process(left, right);
         let (diffused_left, diffused_right) =
             self.diffuser.process(delayed_left, delayed_right, size);

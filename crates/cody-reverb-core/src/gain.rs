@@ -64,6 +64,12 @@ impl Ramp {
         self.current
     }
 
+    /// The value the ramp moves to, or rests at.
+    #[must_use]
+    pub fn target(&self) -> f32 {
+        self.target
+    }
+
     /// Sets the number of samples, at least 1, that the next change takes.
     pub fn set_length(&mut self, length: u16) {
         self.length = length.max(1);
@@ -139,6 +145,7 @@ mod tests {
         let values: Vec<f32> = (0..6).map(|_| ramp.next_value()).collect();
         assert_eq!(values, [0.25, 0.5, 0.75, 1.0, 1.0, 1.0]);
         assert!(close(ramp.value(), 1.0));
+        assert!(close(ramp.target(), 1.0));
     }
 
     #[test]

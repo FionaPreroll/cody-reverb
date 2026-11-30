@@ -218,6 +218,76 @@ impl Shelf {
     }
 }
 
+/// A second-order low or high pass, 12 dB per octave, Butterworth, as a TPT state-variable filter
+/// after Simper: stable while its cutoff moves, e.g. in the distortion. It computes in f64, as at
+/// four times the sample rate a low cutoff leaves f32 too few digits, which would add noise.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Pass {
+    high: bool,
+    /// The SVF's coefficients a1, a2 and a3.
+    a: [f64; 3],
+    ic1: f64,
+    ic2: f64,
+}
+
+impl Pass {
+    /// A lowpass at a cutoff in Hz, at a sample rate in Hz.
+    #[must_use]
+    pub fn lowpass(cutoff: f32, sample_rate: f32) -> Self {
+        let mut pass = Self {
+            high: false,
+            a: [0.0; 3],
+            ic1: 0.0,
+            ic2: 0.0,
+        };
+        pass.set_cutoff(cutoff, sample_rate);
+        pass
+    }
+
+    /// A highpass at a cutoff in Hz, at a sample rate in Hz.
+    #[must_use]
+    pub fn highpass(cutoff: f32, sample_rate: f32) -> Self {
+        Self {
+            high: true,
+            ..Self::lowpass(cutoff, sample_rate)
+        }
+    }
+
+    /// Moves the cutoff, keeping the state.
+    pub fn set_cutoff(&mut self, cutoff: f32, sample_rate: f32) {
+        let g = prewarp(cutoff, sample_rate);
+        let a1 = 1.0 / (1.0 + g * (g + SHELF_DAMPING));
+        let a2 = g * a1;
+        self.a = [a1, a2, g * a2];
+    }
+
+    /// Filters one sample.
+    pub fn process(&mut self, x: f32) -> f32 {
+        let [a1, a2, a3] = self.a;
+        let x = f64::from(x);
+        let v3 = x - self.ic2;
+        let band = a1 * self.ic1 + a2 * v3;
+        let low = self.ic2 + a2 * self.ic1 + a3 * v3;
+        let flush = |v: f64| if v.abs() < 1e-30 { 0.0 } else { v };
+        self.ic1 = flush(2.0 * band - self.ic1);
+        self.ic2 = flush(2.0 * low - self.ic2);
+        let y = if self.high {
+            x - SHELF_DAMPING * band - low
+        } else {
+            low
+        };
+        #[expect(clippy::cast_possible_truncation, reason = "the signal is f32")]
+        let y = y as f32;
+        y
+    }
+
+    /// Empties the state.
+    pub fn reset(&mut self) {
+        self.ic1 = 0.0;
+        self.ic2 = 0.0;
+    }
+}
+
 /// The cutoff of the DC blocker in Hz, well below the lowest note.
 pub const DC_CUTOFF: f32 = 5.0;
 
@@ -249,7 +319,7 @@ impl DcBlocker {
 
 #[cfg(test)]
 mod tests {
-    use super::{DcBlocker, OnePole, Shelf, coefficient};
+    use super::{DcBlocker, OnePole, Pass, Shelf, coefficient};
 
     /// The magnitude of a filter's response at a frequency, as a linear factor: the DFT of its
     /// response to an impulse, long enough to have died away.
@@ -353,6 +423,33 @@ mod tests {
         ramped.set(300.0, 1.0, rate);
         ramped.reset();
         assert!((response(|x| ramped.process(x), 20.0, rate) - 1.0).abs() < 0.01);
+    }
+
+    #[test]
+    fn passes_are_butterworth() {
+        let rate = 48_000.0;
+        let mut low = Pass::lowpass(1_000.0, rate);
+        assert!((response(|x| low.process(x), 100.0, rate) - 1.0).abs() < 0.01);
+        low.reset();
+        let at_cutoff = response(|x| low.process(x), 1_000.0, rate);
+        assert!(
+            (at_cutoff - core::f32::consts::FRAC_1_SQRT_2).abs() < 0.01,
+            "{at_cutoff}"
+        );
+        low.reset();
+        // 12 dB per octave: a sixteenth two octaves above the cutoff.
+        assert!((response(|x| low.process(x), 4_000.0, rate) - 1.0 / 16.0).abs() < 0.01);
+        let mut high = Pass::highpass(1_000.0, rate);
+        assert!((response(|x| high.process(x), 10_000.0, rate) - 1.0).abs() < 0.01);
+        high.reset();
+        let at_cutoff = response(|x| high.process(x), 1_000.0, rate);
+        assert!(
+            (at_cutoff - core::f32::consts::FRAC_1_SQRT_2).abs() < 0.01,
+            "{at_cutoff}"
+        );
+        high.set_cutoff(100.0, rate);
+        high.reset();
+        assert!((response(|x| high.process(x), 1_000.0, rate) - 1.0).abs() < 0.01);
     }
 
     #[test]

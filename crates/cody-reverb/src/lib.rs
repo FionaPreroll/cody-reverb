@@ -85,6 +85,78 @@ pub struct CodyReverbParams {
     pub width: FloatParam,
     #[id = "rev_freeze"]
     pub freeze: BoolParam,
+    #[id = "dry_wet"]
+    pub dry_wet: FloatParam,
+    #[id = "wet_gain"]
+    pub wet_gain: FloatParam,
+    #[id = "fx_order"]
+    pub order: IntParam,
+    #[id = "deg_on"]
+    pub degrade_on: BoolParam,
+    #[id = "deg_mix"]
+    pub degrade_mix: FloatParam,
+    #[id = "deg_rate"]
+    pub degrade_rate: FloatParam,
+    #[id = "deg_bits"]
+    pub degrade_bits: FloatParam,
+    #[id = "fl_on"]
+    pub flanger_on: BoolParam,
+    #[id = "fl_mix"]
+    pub flanger_mix: FloatParam,
+    #[id = "fl_rate"]
+    pub flanger_rate: FloatParam,
+    #[id = "fl_depth"]
+    pub flanger_depth: FloatParam,
+    #[id = "fl_feedback"]
+    pub flanger_feedback: FloatParam,
+    #[id = "ch_on"]
+    pub chorus_on: BoolParam,
+    #[id = "ch_mix"]
+    pub chorus_mix: FloatParam,
+    #[id = "ch_rate"]
+    pub chorus_rate: FloatParam,
+    #[id = "ch_depth"]
+    pub chorus_depth: FloatParam,
+    #[id = "dist_on"]
+    pub distortion_on: BoolParam,
+    #[id = "dist_mix"]
+    pub distortion_mix: FloatParam,
+    #[id = "dist_drive"]
+    pub distortion_drive: FloatParam,
+    #[id = "dist_hardness"]
+    pub distortion_hardness: FloatParam,
+    #[id = "dist_low_cut"]
+    pub distortion_low_cut: FloatParam,
+    #[id = "dist_high_cut"]
+    pub distortion_high_cut: FloatParam,
+    #[id = "pre_eq_on"]
+    pub pre_eq_on: BoolParam,
+    #[id = "pre_low_cut"]
+    pub pre_low_cut: FloatParam,
+    #[id = "pre_bass_freq"]
+    pub pre_bass_frequency: FloatParam,
+    #[id = "pre_bass"]
+    pub pre_bass: FloatParam,
+    #[id = "pre_treble_freq"]
+    pub pre_treble_frequency: FloatParam,
+    #[id = "pre_treble"]
+    pub pre_treble: FloatParam,
+    #[id = "pre_high_cut"]
+    pub pre_high_cut: FloatParam,
+    #[id = "post_eq_on"]
+    pub post_eq_on: BoolParam,
+    #[id = "post_low_cut"]
+    pub post_low_cut: FloatParam,
+    #[id = "post_bass_freq"]
+    pub post_bass_frequency: FloatParam,
+    #[id = "post_bass"]
+    pub post_bass: FloatParam,
+    #[id = "post_treble_freq"]
+    pub post_treble_frequency: FloatParam,
+    #[id = "post_treble"]
+    pub post_treble: FloatParam,
+    #[id = "post_high_cut"]
+    pub post_high_cut: FloatParam,
 }
 
 /// A host parameter for a continuous parameter of the core: its range, scale, default, name, and
@@ -117,6 +189,29 @@ fn switch(param: Param, lang: Lang) -> BoolParam {
         .with_string_to_value(Arc::new(move |text| spec.parse(text).map(|v| v >= 0.5)))
 }
 
+/// A host parameter for a choice of the core, e.g. the order of the chain, as an index.
+fn choice(param: Param, lang: Lang) -> IntParam {
+    let spec = param.spec();
+    #[expect(
+        clippy::cast_possible_truncation,
+        reason = "the range of a choice is a few hundred whole numbers"
+    )]
+    let (min, max, default) = (spec.min as i32, spec.max as i32, spec.default as i32);
+    IntParam::new(param.name(lang), default, IntRange::Linear { min, max })
+        .with_value_to_string(Arc::new(move |value| {
+            #[expect(clippy::cast_precision_loss, reason = "an index below 120")]
+            let value = value as f32;
+            spec.format(value, lang)
+        }))
+        .with_string_to_value(Arc::new(move |text| {
+            #[expect(
+                clippy::cast_possible_truncation,
+                reason = "parsed values are clamped to the range"
+            )]
+            spec.parse(text).map(|value| value as i32)
+        }))
+}
+
 impl CodyReverbParams {
     /// The parameters with their names and values in a language.
     #[must_use]
@@ -142,35 +237,107 @@ impl CodyReverbParams {
             duck_release: float(Param::DuckRelease, lang),
             width: float(Param::Width, lang),
             freeze: switch(Param::Freeze, lang),
+            dry_wet: float(Param::DryWet, lang),
+            wet_gain: float(Param::WetGain, lang),
+            order: choice(Param::Order, lang),
+            degrade_on: switch(Param::DegradeOn, lang),
+            degrade_mix: float(Param::DegradeMix, lang),
+            degrade_rate: float(Param::DegradeRate, lang),
+            degrade_bits: float(Param::DegradeBits, lang),
+            flanger_on: switch(Param::FlangerOn, lang),
+            flanger_mix: float(Param::FlangerMix, lang),
+            flanger_rate: float(Param::FlangerRate, lang),
+            flanger_depth: float(Param::FlangerDepth, lang),
+            flanger_feedback: float(Param::FlangerFeedback, lang),
+            chorus_on: switch(Param::ChorusOn, lang),
+            chorus_mix: float(Param::ChorusMix, lang),
+            chorus_rate: float(Param::ChorusRate, lang),
+            chorus_depth: float(Param::ChorusDepth, lang),
+            distortion_on: switch(Param::DistortionOn, lang),
+            distortion_mix: float(Param::DistortionMix, lang),
+            distortion_drive: float(Param::DistortionDrive, lang),
+            distortion_hardness: float(Param::DistortionHardness, lang),
+            distortion_low_cut: float(Param::DistortionLowCut, lang),
+            distortion_high_cut: float(Param::DistortionHighCut, lang),
+            pre_eq_on: switch(Param::PreEqOn, lang),
+            pre_low_cut: float(Param::PreLowCut, lang),
+            pre_bass_frequency: float(Param::PreBassFrequency, lang),
+            pre_bass: float(Param::PreBass, lang),
+            pre_treble_frequency: float(Param::PreTrebleFrequency, lang),
+            pre_treble: float(Param::PreTreble, lang),
+            pre_high_cut: float(Param::PreHighCut, lang),
+            post_eq_on: switch(Param::PostEqOn, lang),
+            post_low_cut: float(Param::PostLowCut, lang),
+            post_bass_frequency: float(Param::PostBassFrequency, lang),
+            post_bass: float(Param::PostBass, lang),
+            post_treble_frequency: float(Param::PostTrebleFrequency, lang),
+            post_treble: float(Param::PostTreble, lang),
+            post_high_cut: float(Param::PostHighCut, lang),
         }
     }
 
     /// The current value of a parameter, in the units of the core; 0 or 1 for a switch.
     #[must_use]
     pub fn value(&self, param: Param) -> f32 {
-        let float = match param {
-            Param::Output => &self.output,
-            Param::Mix => &self.mix,
-            Param::Size => &self.size,
-            Param::Time => &self.time,
-            Param::Bass => &self.bass,
-            Param::Damping => &self.damping,
-            Param::LowCrossover => &self.low_crossover,
-            Param::HighCrossover => &self.high_crossover,
-            Param::Diffusion => &self.diffusion,
-            Param::ModDepth => &self.mod_depth,
-            Param::ModRate => &self.mod_rate,
-            Param::PreDelay => &self.pre_delay,
-            Param::EchoFeedback => &self.echo_feedback,
-            Param::EchoMix => &self.echo_mix,
-            Param::DuckAmount => &self.duck_amount,
-            Param::DuckThreshold => &self.duck_threshold,
-            Param::DuckRelease => &self.duck_release,
-            Param::Width => &self.width,
-            Param::Bypass => return f32::from(u8::from(self.bypass.value())),
-            Param::Freeze => return f32::from(u8::from(self.freeze.value())),
-        };
-        float.value()
+        match param {
+            Param::Output => self.output.value(),
+            Param::Bypass => f32::from(u8::from(self.bypass.value())),
+            Param::Mix => self.mix.value(),
+            Param::Size => self.size.value(),
+            Param::Time => self.time.value(),
+            Param::Bass => self.bass.value(),
+            Param::Damping => self.damping.value(),
+            Param::LowCrossover => self.low_crossover.value(),
+            Param::HighCrossover => self.high_crossover.value(),
+            Param::Diffusion => self.diffusion.value(),
+            Param::ModDepth => self.mod_depth.value(),
+            Param::ModRate => self.mod_rate.value(),
+            Param::PreDelay => self.pre_delay.value(),
+            Param::EchoFeedback => self.echo_feedback.value(),
+            Param::EchoMix => self.echo_mix.value(),
+            Param::DuckAmount => self.duck_amount.value(),
+            Param::DuckThreshold => self.duck_threshold.value(),
+            Param::DuckRelease => self.duck_release.value(),
+            Param::Width => self.width.value(),
+            Param::Freeze => f32::from(u8::from(self.freeze.value())),
+            Param::DryWet => self.dry_wet.value(),
+            Param::WetGain => self.wet_gain.value(),
+            #[expect(clippy::cast_precision_loss, reason = "an index below 120")]
+            Param::Order => self.order.value() as f32,
+            Param::DegradeOn => f32::from(u8::from(self.degrade_on.value())),
+            Param::DegradeMix => self.degrade_mix.value(),
+            Param::DegradeRate => self.degrade_rate.value(),
+            Param::DegradeBits => self.degrade_bits.value(),
+            Param::FlangerOn => f32::from(u8::from(self.flanger_on.value())),
+            Param::FlangerMix => self.flanger_mix.value(),
+            Param::FlangerRate => self.flanger_rate.value(),
+            Param::FlangerDepth => self.flanger_depth.value(),
+            Param::FlangerFeedback => self.flanger_feedback.value(),
+            Param::ChorusOn => f32::from(u8::from(self.chorus_on.value())),
+            Param::ChorusMix => self.chorus_mix.value(),
+            Param::ChorusRate => self.chorus_rate.value(),
+            Param::ChorusDepth => self.chorus_depth.value(),
+            Param::DistortionOn => f32::from(u8::from(self.distortion_on.value())),
+            Param::DistortionMix => self.distortion_mix.value(),
+            Param::DistortionDrive => self.distortion_drive.value(),
+            Param::DistortionHardness => self.distortion_hardness.value(),
+            Param::DistortionLowCut => self.distortion_low_cut.value(),
+            Param::DistortionHighCut => self.distortion_high_cut.value(),
+            Param::PreEqOn => f32::from(u8::from(self.pre_eq_on.value())),
+            Param::PreLowCut => self.pre_low_cut.value(),
+            Param::PreBassFrequency => self.pre_bass_frequency.value(),
+            Param::PreBass => self.pre_bass.value(),
+            Param::PreTrebleFrequency => self.pre_treble_frequency.value(),
+            Param::PreTreble => self.pre_treble.value(),
+            Param::PreHighCut => self.pre_high_cut.value(),
+            Param::PostEqOn => f32::from(u8::from(self.post_eq_on.value())),
+            Param::PostLowCut => self.post_low_cut.value(),
+            Param::PostBassFrequency => self.post_bass_frequency.value(),
+            Param::PostBass => self.post_bass.value(),
+            Param::PostTrebleFrequency => self.post_treble_frequency.value(),
+            Param::PostTreble => self.post_treble.value(),
+            Param::PostHighCut => self.post_high_cut.value(),
+        }
     }
 }
 
