@@ -49,7 +49,9 @@ cargo xtask measure rev_bass=1 rev_damping=0
 
 `render` writes a stereo WAV file of 32-bit floats. `measure` prints the reverberation time of each octave band from 125 Hz to 16 kHz and the level, at 44.1, 48, 96 and 192 kHz, by Schroeder's backward integration, as the tests in `crates/cody-reverb-core/tests/decay.rs` do. `tests/clicks.rs` checks that no parameter clicks when it jumps from one end of its range to the other.
 
-Both run in release mode, which also shows the load: `time cargo xtask render target/ir.wav --seconds 60` processes a minute of audio at 48 kHz. On one core of a cloud development container it took 1.9 s, about 3 % of the core, and four times as long at 192 kHz.
+`cargo xtask bench` processes noise through the whole engine, at the defaults and with every effect and EQ on, and prints the share of one core it takes at the four rates.
+
+All of them run in release mode, which also shows the load: `time cargo xtask render target/ir.wav --seconds 60` processes a minute of audio at 48 kHz. On one core of a cloud development container it took 1.9 s, about 3 % of the core, and four times as long at 192 kHz.
 
 ## Dependencies
 

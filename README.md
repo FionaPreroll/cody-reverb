@@ -2,7 +2,7 @@
 
 Cody Reverb is an algorithmic stereo reverb as a VST3 and CLAP plugin for Windows, macOS and Linux, written in Rust: a feedback delay network with pre-delay and ducking, four effects in an order of your choice (degrade, flanger, chorus, distortion), and an EQ before and after. It is meant to sound the same at every sample rate and to need only a few percent of one CPU core.
 
-> **Early development.** So far Cody Reverb is the reverb, with its pre-delay, echoes and ducking, controlled through the host's parameters. The effects, the EQs, the window and presets follow.
+> **Early development.** So far Cody Reverb is the reverb, with its pre-delay, echoes and ducking, the four effects in an order of your choice and the two EQs, controlled through the host's parameters. The window and presets follow.
 
 ## Installing
 
@@ -43,10 +43,18 @@ Then let your DAW rescan its plugins again.
 | Ducking, Ducking threshold, Ducking release | 0 to 30 dB, −60 to 0 dB, 20 to 2000 ms | Lowers the reverb, by up to the ducking, while the input is above the threshold, and lets it back in the release |
 | Width | 0 to 200 % | The stereo width of the reverb, from mono to extra wide |
 | Freeze | on, off | Holds the reverb forever and takes no new input |
+| Degrade: on, mix, rate, bits | 500 Hz to 48 kHz, 2 to 24 bits | Holds the signal at a lower sample rate and rounds it to fewer bits, for the sound of old samplers |
+| Flanger: on, mix, rate, depth, feedback | 0.02 to 5 Hz, 0 to 100 %, −95 to 95 % | A short delay that sweeps, for moving notches |
+| Chorus: on, mix, rate, depth | 0.05 to 5 Hz, 0 to 10 ms | Three drifting voices per side, for width and shimmer |
+| Distortion: on, mix, drive, hardness, low cut, high cut | 0 to 36 dB, soft to hard | Saturates from soft to hard clipping, oversampled four times, with filters before and after |
+| Effect order | 120 orders | The order of the reverb and the four effects |
+| Pre-EQ, Post-EQ: on, low cut, bass frequency, bass, treble frequency, treble, high cut | 20 Hz to 2 kHz, ±18 dB, 1 to 20 kHz | An EQ before and after the effects; the cuts are off at the ends of their ranges |
+| Dry/wet | 0 to 100 % | The share of the processed signal against the input |
+| Wet level | −24 to +12 dB | The level of the processed signal |
 | Output | −24 to +12 dB | The output level |
 | Bypass | on, off | Passes the signal through unchanged |
 
-Every change is smoothed or faded, so turning or automating a parameter doesn't click. The reverb sounds the same at every sample rate from 44.1 to 192 kHz and has no latency. The parameter names and values follow the language of your operating system: German on German systems, English on all others.
+Every change is smoothed or faded, so turning or automating a parameter doesn't click; a new effect order briefly fades to the signal without the reverb and the effects, for 20 ms. The plugin sounds the same at every sample rate from 44.1 to 192 kHz, except the degrade, which folds back a little differently, and has no latency. The parameter names and values follow the language of your operating system: German on German systems, English on all others.
 
 ## Documentation
 

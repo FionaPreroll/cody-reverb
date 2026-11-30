@@ -160,6 +160,52 @@ pub fn decay_by_band(signal: &[f32], sample_rate: f32) -> Vec<(f32, f32)> {
         .collect()
 }
 
+/// The power spectrum of a signal whose length is a power of two, by a radix-2 FFT in f64: the
+/// squared magnitude of each bin from 0 Hz to half the sample rate, `len / 2 + 1` of them, each
+/// `sample_rate / len` wide. Empty if the length isn't a power of two.
+#[must_use]
+pub fn power_spectrum(signal: &[f32]) -> Vec<f64> {
+    let n = signal.len();
+    if !n.is_power_of_two() || n < 2 {
+        return Vec::new();
+    }
+    let bits = n.trailing_zeros();
+    // The samples in bit-reversed order.
+    let mut re: Vec<f64> = (0..n)
+        .map(|i| {
+            let j = i.reverse_bits() >> (usize::BITS - bits);
+            signal.get(j).copied().map_or(0.0, f64::from)
+        })
+        .collect();
+    let mut im = vec![0.0; n];
+    let mut size = 2;
+    while size <= n {
+        #[expect(clippy::cast_precision_loss, reason = "a power of two below 2^32")]
+        let angle = -2.0 * PI / size as f64;
+        for (re_block, im_block) in re.chunks_exact_mut(size).zip(im.chunks_exact_mut(size)) {
+            let (re_a, re_b) = re_block.split_at_mut(size / 2);
+            let (im_a, im_b) = im_block.split_at_mut(size / 2);
+            let pairs = re_a
+                .iter_mut()
+                .zip(re_b.iter_mut())
+                .zip(im_a.iter_mut().zip(im_b.iter_mut()));
+            for (k, ((ar, br), (ai, bi))) in pairs.enumerate() {
+                #[expect(clippy::cast_precision_loss, reason = "an index below 2^32")]
+                let (sin, cos) = (angle * k as f64).sin_cos();
+                let (tr, ti) = (*br * cos - *bi * sin, *br * sin + *bi * cos);
+                (*ar, *br) = (*ar + tr, *ar - tr);
+                (*ai, *bi) = (*ai + ti, *ai - ti);
+            }
+        }
+        size *= 2;
+    }
+    re.iter()
+        .zip(&im)
+        .take(n / 2 + 1)
+        .map(|(r, i)| r * r + i * i)
+        .collect()
+}
+
 /// The level in dB of a signal's energy relative to that of a unit impulse.
 #[must_use]
 pub fn energy_db(signal: &[f32]) -> f32 {
@@ -170,7 +216,7 @@ pub fn energy_db(signal: &[f32]) -> f32 {
 #[cfg(test)]
 mod tests {
     use super::{
-        decay_by_band, energy_db, energy_decay_db, impulse_response, octave_band,
+        decay_by_band, energy_db, energy_decay_db, impulse_response, octave_band, power_spectrum,
         reverberation_time,
     };
     use crate::reverb::Settings;
@@ -237,6 +283,29 @@ mod tests {
         let rising: Vec<f32> = (0..100).map(|n| if n == 99 { 1.0 } else { 0.0 }).collect();
         assert!(reverberation_time(&rising, 48_000.0).is_none());
         assert!(energy_db(&[]) < -290.0);
+    }
+
+    #[test]
+    fn the_spectrum_of_a_tone_is_one_bin() {
+        let n = 1_024;
+        #[expect(clippy::cast_precision_loss, reason = "test indices")]
+        let tone: Vec<f32> = (0..n)
+            .map(|i| (2.0 * core::f32::consts::PI * 64.0 * i as f32 / n as f32).cos())
+            .collect();
+        let spectrum = power_spectrum(&tone);
+        assert_eq!(spectrum.len(), n / 2 + 1);
+        // (N/2)² at the tone's bin, nothing elsewhere.
+        assert!((spectrum[64] / (512.0 * 512.0) - 1.0).abs() < 1e-6);
+        let rest: f64 = spectrum
+            .iter()
+            .enumerate()
+            .filter(|(k, _)| *k != 64)
+            .map(|(_, p)| p)
+            .sum();
+        // Only the rounding of the f32 tone, 140 dB down.
+        assert!(rest < 1e-3, "{rest}");
+        assert_eq!(power_spectrum(&tone[..1_000]), [] as [f64; 0]);
+        assert_eq!(power_spectrum(&[]), [] as [f64; 0]);
     }
 
     #[test]

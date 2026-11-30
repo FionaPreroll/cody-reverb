@@ -12,7 +12,8 @@
 //! assert_eq!(time.parse("1.5 s"), Some(1.5));
 //! ```
 
-use crate::i18n::{Lang, Param, Switch};
+use crate::chain::Order;
+use crate::i18n::{Lang, Param, Slot, Switch};
 
 /// The unit a parameter shows its value in.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -31,6 +32,10 @@ pub enum Unit {
     Factor,
     /// On or off.
     Toggle,
+    /// Bits of a sample.
+    Bits,
+    /// The order of the chain, as the index of a permutation, see [`crate::chain::Order`].
+    Order,
 }
 
 /// How a parameter's range spreads over its control.
@@ -116,6 +121,17 @@ impl Spec {
                 };
                 return switch.name(lang).to_owned();
             }
+            Unit::Bits => (
+                format!("{value:.1}"),
+                match lang {
+                    Lang::En => " bits",
+                    Lang::De => " Bit",
+                },
+            ),
+            Unit::Order => {
+                let names = Order::from_value(value).slots().map(|slot| slot.name(lang));
+                return names.join(" \u{2192} ");
+            }
         };
         let number = match lang {
             Lang::En => number,
@@ -143,6 +159,12 @@ impl Spec {
                 return Some(0.0);
             }
         }
+        if self.unit == Unit::Order
+            && let Some(order) = parse_order(text)
+        {
+            #[expect(clippy::cast_precision_loss, reason = "an index below 120")]
+            return Some(order.index() as f32);
+        }
         let split = text
             .find(|c: char| !(c.is_ascii_digit() || matches!(c, '.' | ',' | '-' | '+')))
             .unwrap_or(text.len());
@@ -158,12 +180,32 @@ impl Spec {
             | (Unit::Hertz, "" | "hz")
             | (Unit::Decibels, "" | "db")
             | (Unit::Factor, "" | "x" | "\u{d7}")
-            | (Unit::Toggle, "") => 1.0,
+            | (Unit::Bits, "" | "bit" | "bits")
+            | (Unit::Toggle | Unit::Order, "") => 1.0,
             _ => return None,
         };
         let value = number * factor;
         value.is_finite().then(|| self.clamp(value))
     }
+}
+
+/// An order written as [`Spec::format`] writes it: the names of the places, in either language,
+/// between arrows.
+fn parse_order(text: &str) -> Option<Order> {
+    let mut slots = Slot::ALL;
+    let mut names = text.split('\u{2192}');
+    for slot in &mut slots {
+        let name = names.next()?.trim();
+        *slot = Slot::ALL.into_iter().find(|candidate| {
+            Lang::ALL
+                .iter()
+                .any(|lang| candidate.name(*lang).eq_ignore_ascii_case(name))
+        })?;
+    }
+    if names.next().is_some() {
+        return None;
+    }
+    Order::from_slots(slots)
 }
 
 const fn spec(
@@ -193,9 +235,10 @@ impl Param {
 
     /// The parameter's range, default, unit and scale.
     #[must_use]
+    #[expect(clippy::too_many_lines, reason = "one arm per parameter")]
     pub const fn spec(self) -> Spec {
         use Scale::{Linear, Logarithmic};
-        use Unit::{Decibels, Factor, Hertz, Milliseconds, Percent, Seconds, Toggle};
+        use Unit::{Bits, Decibels, Factor, Hertz, Milliseconds, Percent, Seconds, Toggle};
         match self {
             Self::Output => spec("output", -24.0, 12.0, 0.0, Decibels, Linear),
             Self::Bypass => spec("bypass", 0.0, 1.0, 0.0, Toggle, Linear),
@@ -231,6 +274,81 @@ impl Param {
             ),
             Self::Width => spec("rev_width", 0.0, 2.0, 1.0, Percent, Linear),
             Self::Freeze => spec("rev_freeze", 0.0, 1.0, 0.0, Toggle, Linear),
+            Self::DryWet => spec("dry_wet", 0.0, 1.0, 1.0, Percent, Linear),
+            Self::WetGain => spec("wet_gain", -24.0, 12.0, 0.0, Decibels, Linear),
+            Self::Order => spec("fx_order", 0.0, 119.0, 0.0, Unit::Order, Linear),
+            Self::DegradeOn => spec("deg_on", 0.0, 1.0, 0.0, Toggle, Linear),
+            Self::DegradeMix => spec("deg_mix", 0.0, 1.0, 1.0, Percent, Linear),
+            Self::DegradeRate => spec("deg_rate", 500.0, 48_000.0, 11_025.0, Hertz, Logarithmic),
+            Self::DegradeBits => spec("deg_bits", 2.0, 24.0, 8.0, Bits, Linear),
+            Self::FlangerOn => spec("fl_on", 0.0, 1.0, 0.0, Toggle, Linear),
+            Self::FlangerMix => spec("fl_mix", 0.0, 1.0, 0.5, Percent, Linear),
+            Self::FlangerRate => spec("fl_rate", 0.02, 5.0, 0.25, Hertz, Logarithmic),
+            Self::FlangerDepth => spec("fl_depth", 0.0, 1.0, 0.6, Percent, Linear),
+            Self::FlangerFeedback => spec("fl_feedback", -0.95, 0.95, 0.5, Percent, Linear),
+            Self::ChorusOn => spec("ch_on", 0.0, 1.0, 0.0, Toggle, Linear),
+            Self::ChorusMix => spec("ch_mix", 0.0, 1.0, 0.5, Percent, Linear),
+            Self::ChorusRate => spec("ch_rate", 0.05, 5.0, 0.6, Hertz, Logarithmic),
+            Self::ChorusDepth => spec("ch_depth", 0.0, 10.0, 3.0, Milliseconds, Linear),
+            Self::DistortionOn => spec("dist_on", 0.0, 1.0, 0.0, Toggle, Linear),
+            Self::DistortionMix => spec("dist_mix", 0.0, 1.0, 1.0, Percent, Linear),
+            Self::DistortionDrive => spec("dist_drive", 0.0, 36.0, 12.0, Decibels, Linear),
+            Self::DistortionHardness => spec("dist_hardness", 0.0, 1.0, 0.0, Percent, Linear),
+            Self::DistortionLowCut => spec("dist_low_cut", 20.0, 2_000.0, 20.0, Hertz, Logarithmic),
+            Self::DistortionHighCut => spec(
+                "dist_high_cut",
+                1_000.0,
+                20_000.0,
+                20_000.0,
+                Hertz,
+                Logarithmic,
+            ),
+            Self::PreEqOn => spec("pre_eq_on", 0.0, 1.0, 0.0, Toggle, Linear),
+            Self::PreLowCut => spec("pre_low_cut", 20.0, 2_000.0, 20.0, Hertz, Logarithmic),
+            Self::PreBassFrequency => {
+                spec("pre_bass_freq", 50.0, 1_000.0, 200.0, Hertz, Logarithmic)
+            }
+            Self::PreBass => spec("pre_bass", -18.0, 18.0, 0.0, Decibels, Linear),
+            Self::PreTrebleFrequency => spec(
+                "pre_treble_freq",
+                1_000.0,
+                16_000.0,
+                5_000.0,
+                Hertz,
+                Logarithmic,
+            ),
+            Self::PreTreble => spec("pre_treble", -18.0, 18.0, 0.0, Decibels, Linear),
+            Self::PreHighCut => spec(
+                "pre_high_cut",
+                1_000.0,
+                20_000.0,
+                20_000.0,
+                Hertz,
+                Logarithmic,
+            ),
+            Self::PostEqOn => spec("post_eq_on", 0.0, 1.0, 0.0, Toggle, Linear),
+            Self::PostLowCut => spec("post_low_cut", 20.0, 2_000.0, 20.0, Hertz, Logarithmic),
+            Self::PostBassFrequency => {
+                spec("post_bass_freq", 50.0, 1_000.0, 200.0, Hertz, Logarithmic)
+            }
+            Self::PostBass => spec("post_bass", -18.0, 18.0, 0.0, Decibels, Linear),
+            Self::PostTrebleFrequency => spec(
+                "post_treble_freq",
+                1_000.0,
+                16_000.0,
+                5_000.0,
+                Hertz,
+                Logarithmic,
+            ),
+            Self::PostTreble => spec("post_treble", -18.0, 18.0, 0.0, Decibels, Linear),
+            Self::PostHighCut => spec(
+                "post_high_cut",
+                1_000.0,
+                20_000.0,
+                20_000.0,
+                Hertz,
+                Logarithmic,
+            ),
         }
     }
 }
@@ -298,6 +416,8 @@ mod tests {
             (Param::Bass, 1.2, "1.20\u{d7}", "1,20\u{d7}"),
             (Param::Freeze, 1.0, "On", "An"),
             (Param::Bypass, 0.0, "Off", "Aus"),
+            (Param::DegradeBits, 8.0, "8.0 bits", "8,0 Bit"),
+            (Param::FlangerFeedback, -0.5, "-50%", "-50\u{a0}%"),
         ];
         for (param, value, en, de) in cases {
             let spec = param.spec();
@@ -312,6 +432,33 @@ mod tests {
                 );
             }
         }
+    }
+
+    #[test]
+    fn the_order_reads_as_the_names_of_its_places() {
+        let order = Param::Order.spec();
+        assert_eq!(
+            order.format(0.0, Lang::En),
+            "Reverb \u{2192} Degrade \u{2192} Flanger \u{2192} Chorus \u{2192} Distortion"
+        );
+        assert!(order.format(119.0, Lang::De).starts_with("Verzerrung"));
+        assert_eq!(order.parse("7"), Some(7.0));
+        // What is shown reads back, in either language, as the host's checks ask.
+        for index in [0.0, 5.0, 64.0, 119.0] {
+            for lang in Lang::ALL {
+                assert_eq!(order.parse(&order.format(index, lang)), Some(index));
+            }
+        }
+        for broken in [
+            "Reverb \u{2192} Reverb \u{2192} Flanger \u{2192} Chorus \u{2192} Distortion",
+            "Reverb \u{2192} Degrade",
+            "Reverb \u{2192} Degrade \u{2192} Flanger \u{2192} Chorus \u{2192} Distortion \u{2192} Hall",
+            "Reverb \u{2192} Echo \u{2192} Flanger \u{2192} Chorus \u{2192} Distortion",
+        ] {
+            assert_eq!(order.parse(broken), None, "{broken}");
+        }
+        assert_eq!(order.parse("500"), Some(119.0));
+        assert_eq!(Param::DegradeBits.spec().parse("12 bits"), Some(12.0));
     }
 
     #[test]

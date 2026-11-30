@@ -6,4 +6,4 @@ allow-panic-in-tests = true
 allow-unwrap-in-tests = true
 
 # Words in docs that are names, not code to put in backticks. ".." keeps Clippy's own list.
-doc-valid-idents = ["VST3", "CLAP", "DAFx", ".."]
+doc-valid-idents = ["VST3", "CLAP", "DAFx", "AudioRef", ".."]

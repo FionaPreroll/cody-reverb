@@ -11,3 +11,7 @@ All changes users of Cody Reverb can notice are listed here. The format follows 
 - The reverb: a feedback delay network of 16 lines with size, time, bass and damping in three bands with two crossovers, diffusion, and modulation, which sounds the same at every sample rate from 44.1 to 192 kHz.
 - A pre-delay of up to 1 s with echo feedback and an echo mix, ducking with threshold and release, width, freeze and an equal-power mix.
 - Parameter values shown and typed in the language of the operating system, e.g. "2,50 s" in German.
+- Four effects, each with its own switch and mix: degrade (sample rate and bits), flanger, chorus, and distortion from soft to hard, oversampled four times, with a low cut before and a high cut after it.
+- An effect order of your choice for the reverb and the four effects; a new order briefly fades to the signal without them, so it doesn't click.
+- An EQ before and one after the effects, each with a low cut, bass and treble shelves and a high cut, which sound the same at every sample rate.
+- Dry/wet and a wet level.

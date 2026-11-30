@@ -6,12 +6,18 @@
 //!   reverb's response to an impulse as a stereo WAV file of 32-bit floats.
 //! - `cargo xtask measure [--seconds <s>] [<id>=<value> ...]` prints the reverberation time of
 //!   each octave band, and the level, at 44.1, 48, 96 and 192 kHz.
+//! - `cargo xtask bench [--seconds <s>] [<id>=<value> ...]` processes noise through the whole
+//!   engine, at the defaults and with every effect and EQ on, and prints how much of one core it
+//!   takes at 44.1, 48, 96 and 192 kHz.
 //!
 //! Parameters are given by their IDs, with values in their units, e.g. `rev_time=2.5`; the others
 //! keep their defaults, except the mix, which is 1, so the response is the reverb's only.
 
+use std::fmt::Write as _;
+
 use anyhow::{Context, bail};
 use cody_reverb_core::analysis::{OCTAVES, decay_by_band, energy_db, impulse_response};
+use cody_reverb_core::engine::Engine;
 use cody_reverb_core::i18n::Param;
 use cody_reverb_core::reverb::Settings;
 
@@ -27,6 +33,10 @@ fn main() -> nih_plug_xtask::Result<()> {
         }
         Some("measure") => {
             measure(&Options::parse(args)?);
+            Ok(())
+        }
+        Some("bench") => {
+            bench(&Options::parse(args)?);
             Ok(())
         }
         _ => nih_plug_xtask::main(),
@@ -129,5 +139,71 @@ fn measure(options: &Options) {
             }
         }
         println!(" {:>7.1}", energy_db(&left));
+    }
+}
+
+/// The switches of the effects and the EQs, for `bench`.
+const SWITCHES: [Param; 6] = [
+    Param::DegradeOn,
+    Param::FlangerOn,
+    Param::ChorusOn,
+    Param::DistortionOn,
+    Param::PreEqOn,
+    Param::PostEqOn,
+];
+
+fn bench(options: &Options) {
+    let given = |param: Param| {
+        options
+            .values
+            .iter()
+            .rev()
+            .find(|(p, _)| *p == param && *p != Param::Mix)
+            .map(|(_, value)| *value)
+    };
+    println!("Share of one core, in blocks of 256 samples:\n");
+    println!("    rate  defaults  all on");
+    for rate in RATES {
+        let mut line = format!("{rate:>8}");
+        for all_on in [false, true] {
+            let mut engine = Engine::new(rate);
+            engine.set_params(&|param| {
+                given(param).unwrap_or(if all_on && SWITCHES.contains(&param) {
+                    1.0
+                } else {
+                    param.spec().default
+                })
+            });
+            engine.reset();
+            #[expect(
+                clippy::cast_possible_truncation,
+                clippy::cast_sign_loss,
+                reason = "a count of blocks"
+            )]
+            let blocks = (options.seconds * rate / 256.0).ceil() as usize;
+            let mut state: u32 = 0x2545_f491;
+            let mut noise = || {
+                state ^= state << 13;
+                state ^= state >> 17;
+                state ^= state << 5;
+                #[expect(clippy::cast_precision_loss, reason = "noise")]
+                let x = state as f32 / u32::MAX as f32 - 0.5;
+                x
+            };
+            let (mut left, mut right) = (vec![0.0_f32; 256], vec![0.0_f32; 256]);
+            let start = std::time::Instant::now();
+            for _ in 0..blocks {
+                for (l, r) in left.iter_mut().zip(right.iter_mut()) {
+                    (*l, *r) = (noise(), noise());
+                }
+                engine.process(&mut [&mut left, &mut right]);
+            }
+            #[expect(clippy::cast_precision_loss, reason = "a count of blocks")]
+            let audio = blocks as f32 * 256.0 / rate;
+            let share = start.elapsed().as_secs_f32() / audio * 100.0;
+            // Writing to a String can't fail.
+            let _ = write!(line, "  {share:>6.1} %");
+        }
+        println!("{line}");
     }
 }

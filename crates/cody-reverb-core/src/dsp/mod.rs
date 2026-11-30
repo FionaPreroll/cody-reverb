@@ -5,10 +5,12 @@
 //! rate, so the blocks behave the same at every sample rate. None of them allocates after it was
 //! made, so the audio thread can use them.
 
+pub mod biquad;
 pub mod delay;
 pub mod envelope;
 pub mod filter;
 pub mod hadamard;
+pub mod halfband;
 pub mod lfo;
 pub mod smooth;
 
