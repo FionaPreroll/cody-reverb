@@ -43,12 +43,11 @@ pub fn hadamard(x: &mut [f32]) {
 /// Rotates each pair of channels, `x[2k]` and `x[2k + 1]`, by an angle given as its cosine and
 /// sine. Pairs without an angle stay as they are.
 pub fn rotate_pairs(x: &mut [f32], angles: &[(f32, f32)]) {
-    for (pair, &(cos, sin)) in x.chunks_exact_mut(2).zip(angles) {
-        if let [a, b] = pair {
-            let (u, v) = (*a, *b);
-            *a = cos * u - sin * v;
-            *b = sin * u + cos * v;
-        }
+    let (pairs, _) = x.as_chunks_mut::<2>();
+    for ([a, b], &(cos, sin)) in pairs.iter_mut().zip(angles) {
+        let (u, v) = (*a, *b);
+        *a = cos * u - sin * v;
+        *b = sin * u + cos * v;
     }
 }
 

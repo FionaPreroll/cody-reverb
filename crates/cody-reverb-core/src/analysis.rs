@@ -229,7 +229,7 @@ mod tests {
 
     #[test]
     fn silence_and_signals_without_decay_have_no_reverberation_time() {
-        assert!(energy_decay_db(&[0.0; 16]).is_empty());
+        assert_eq!(energy_decay_db(&[0.0; 16]), [] as [f32; 0]);
         assert!(reverberation_time(&[0.0; 16], 48_000.0).is_none());
         // A single sample falls from 0 dB straight to nothing, with no point in the range.
         assert!(reverberation_time(&[1.0], 48_000.0).is_none());

@@ -113,7 +113,7 @@ impl Engine {
             [mono] => {
                 for x in mono.iter_mut() {
                     let (l, r) = self.frame(*x, *x);
-                    *x = 0.5 * (l + r);
+                    *x = f32::midpoint(l, r);
                 }
             }
             [] => {}
@@ -157,7 +157,7 @@ mod tests {
     }
 
     #[test]
-    #[expect(
+    #[allow(
         clippy::float_cmp,
         reason = "both channels must get the very same factors"
     )]
@@ -213,7 +213,7 @@ mod tests {
     }
 
     #[test]
-    #[expect(clippy::float_cmp, reason = "unchanged means the very same samples")]
+    #[allow(clippy::float_cmp, reason = "unchanged means the very same samples")]
     fn mono_gets_the_mean_of_both_sides_and_extra_channels_stay() {
         let mut engine = Engine::new(48_000.0);
         engine.set_reverb(&Settings {

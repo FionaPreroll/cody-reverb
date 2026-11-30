@@ -22,8 +22,8 @@ pub struct DelayLine {
     buffer: Vec<f32>,
     /// The length less 1.
     mask: usize,
-    /// The slot the next sample goes into.
-    write: usize,
+    /// The slot of the sample pushed last.
+    newest: usize,
 }
 
 impl DelayLine {
@@ -35,7 +35,7 @@ impl DelayLine {
         Self {
             buffer: vec![0.0; length],
             mask: length - 1,
-            write: 0,
+            newest: 0,
         }
     }
 
@@ -57,15 +57,15 @@ impl DelayLine {
 
     /// Writes the next sample.
     pub fn push(&mut self, sample: f32) {
-        if let Some(slot) = self.buffer.get_mut(self.write) {
+        self.newest = (self.newest + 1) & self.mask;
+        if let Some(slot) = self.buffer.get_mut(self.newest) {
             *slot = super::flush(sample);
         }
-        self.write = (self.write + 1) & self.mask;
     }
 
     /// The slot of the sample pushed `delay` samples before the last one.
     fn slot(&self, delay: usize) -> usize {
-        self.write.wrapping_sub(delay.wrapping_add(1)) & self.mask
+        self.newest.wrapping_sub(delay) & self.mask
     }
 
     /// The sample pushed `delay` samples before the last one.

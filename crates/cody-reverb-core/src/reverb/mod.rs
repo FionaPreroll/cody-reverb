@@ -557,7 +557,7 @@ impl Reverb {
         let wet_left = reverb_left + echo * delayed_left;
         let wet_right = reverb_right + echo * delayed_right;
         // Mid and side: the width scales the side.
-        let mid = 0.5 * (wet_left + wet_right);
+        let mid = f32::midpoint(wet_left, wet_right);
         let stereo = 0.5 * (wet_left - wet_right) * gains.width.next_value();
 
         self.level = self.envelope.process(left.abs().max(right.abs()));

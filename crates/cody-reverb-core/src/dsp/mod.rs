@@ -64,7 +64,7 @@ mod tests {
     use super::{FLUSH_BELOW, capacity, flush, gain_to_db, samples};
 
     #[test]
-    #[expect(
+    #[allow(
         clippy::float_cmp,
         reason = "flushing keeps the very same value or gives 0"
     )]
