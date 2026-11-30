@@ -38,12 +38,26 @@ It prints a summary per file, writes an HTML report with the covered lines to `t
 - The coverage of a generic function is that of its best instantiation, not of all of them together. Functions that the tests need to call with other types, e.g. readers that fail, take trait objects (`&mut dyn Read`) instead.
 - The signal processing is defined in seconds and Hz, not in samples, and its tests run at several sample rates, e.g. 44.1, 48, 96 and 192 kHz, so a dependence on the rate shows.
 
+## Rendering and measuring
+
+The sound is measured, not only listened to. `xtask` renders the reverb's response to an impulse and measures it, with the parameters given by their IDs and values in their units (see Parameters in [ARCHITECTURE.md](ARCHITECTURE.md#parameters)); the others keep their defaults, except the mix, which is 100 %, so the response is the reverb's only:
+
+```sh
+cargo xtask render target/ir.wav --rate 48000 --seconds 6 rev_time=4 rev_size=0.8
+cargo xtask measure rev_bass=1 rev_damping=0
+```
+
+`render` writes a stereo WAV file of 32-bit floats. `measure` prints the reverberation time of each octave band from 125 Hz to 16 kHz and the level, at 44.1, 48, 96 and 192 kHz, by Schroeder's backward integration, as the tests in `crates/cody-reverb-core/tests/decay.rs` do. `tests/clicks.rs` checks that no parameter clicks when it jumps from one end of its range to the other.
+
+Both run in release mode, which also shows the load: `time cargo xtask render target/ir.wav --seconds 60` processes a minute of audio at 48 kHz. On one core of a cloud development container it took 1.9 s, about 3 % of the core, and four times as long at 192 kHz.
+
 ## Dependencies
 
 - **nih-plug from AudioRef's fork:** nih-plug isn't on crates.io, and its upstream is in maintenance mode, so Cody Reverb uses AudioRef's fork, [FionaPreroll/nih-plug](https://github.com/FionaPreroll/nih-plug), branch `main`, pinned in `Cargo.toml` to the same commit as AudioRef. The fork has these fixes over upstream: the CLAP state's length prefix isn't trusted, the host is asked to rescan the parameters after it loaded state, VST3 hands the plugin the process mode the host just set, and egui hands the host the keys it doesn't use. `deny.toml` allows exactly the fork and the git repositories it pins itself: clap-sys, vst3-sys and reflink, later baseview and egui-baseview for the window.
 - **GPLv3:** nih-plug is ISC, its VST3 bindings (vst3-sys) are GPLv3, so Cody Reverb is GPL-3.0-only.
 - **atty:** nih-plug's logger, nih_log, depends on atty, which is unmaintained (RUSTSEC-2024-0375). It only asks whether stderr is a terminal; `deny.toml` ignores the advisory until nih-plug drops it.
 - **vst3-sys and Rust 1.99:** the macros of vst3-sys end expressions with a semicolon, which Rust 1.99 warns of (`semicolon_in_expressions_from_non_local_macros`) and a later Rust will refuse. `crates/cody-reverb` allows the warning; it needs a fix in vst3-sys before Rust turns it into an error.
+- **xtask only:** [hound](https://crates.io/crates/hound) writes the rendered WAV files and [anyhow](https://crates.io/crates/anyhow) carries the errors of the tasks, as in nih-plug's xtask. Neither is part of the plugin.
 - **Pure Rust:** the plugin links no C or C++ libraries. Tools only for development may, e.g. libFuzzer for the fuzz targets.
 
 [cargo-deny](https://github.com/EmbarkStudios/cargo-deny) checks the dependencies for known vulnerabilities, unmaintained crates, licenses that don't go with the GPL, and sources other than crates.io and the fork with the git repositories it pins, as configured in `deny.toml`:

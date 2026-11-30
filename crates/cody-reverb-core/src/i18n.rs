@@ -35,7 +35,8 @@ impl Lang {
     }
 }
 
-/// The names of the plugin's parameters, as hosts show them, e.g. in automation lanes.
+/// The plugin's parameters, with their names as hosts show them, e.g. in automation lanes. Their
+/// IDs, ranges and units are in [`crate::params`].
 ///
 /// Hosts store parameters by their IDs, which never change, not by these names: a project saved
 /// in one language opens in the other.
@@ -45,11 +46,68 @@ pub enum Param {
     Output,
     /// Passes the signal through unchanged.
     Bypass,
+    /// The share of the reverb in the output.
+    Mix,
+    /// The size of the room: the lengths of the delay lines.
+    Size,
+    /// The reverberation time of the middle band, T60.
+    Time,
+    /// The reverberation time below the low crossover, as a factor of the time.
+    Bass,
+    /// How much faster the band above the high crossover dies away.
+    Damping,
+    /// The crossover between the low and the middle band.
+    LowCrossover,
+    /// The crossover between the middle and the high band.
+    HighCrossover,
+    /// How fast the echoes grow dense.
+    Diffusion,
+    /// How far the delay lines drift.
+    ModDepth,
+    /// How fast the delay lines drift.
+    ModRate,
+    /// The delay before the reverb.
+    PreDelay,
+    /// The feedback of the pre-delay, for echoes.
+    EchoFeedback,
+    /// The share of the echoes in the output, beside the reverb.
+    EchoMix,
+    /// How much the reverb is lowered while the input is loud.
+    DuckAmount,
+    /// The level of the input above which the reverb is lowered.
+    DuckThreshold,
+    /// How fast the reverb comes back after the input got quieter.
+    DuckRelease,
+    /// The stereo width of the reverb.
+    Width,
+    /// Holds the reverb forever and takes no new input.
+    Freeze,
 }
 
 impl Param {
-    /// All parameters, e.g. for tests.
-    pub const ALL: [Self; 2] = [Self::Output, Self::Bypass];
+    /// All parameters, in the order the plugin lists them.
+    pub const ALL: [Self; 20] = [
+        Self::Output,
+        Self::Bypass,
+        Self::Mix,
+        Self::Size,
+        Self::Time,
+        Self::Bass,
+        Self::Damping,
+        Self::LowCrossover,
+        Self::HighCrossover,
+        Self::Diffusion,
+        Self::ModDepth,
+        Self::ModRate,
+        Self::PreDelay,
+        Self::EchoFeedback,
+        Self::EchoMix,
+        Self::DuckAmount,
+        Self::DuckThreshold,
+        Self::DuckRelease,
+        Self::Width,
+        Self::Freeze,
+    ];
 
     /// The parameter's name in a language.
     #[must_use]
@@ -64,6 +122,24 @@ impl Param {
         match self {
             Self::Output => "Output",
             Self::Bypass => "Bypass",
+            Self::Mix => "Mix",
+            Self::Size => "Size",
+            Self::Time => "Time",
+            Self::Bass => "Bass",
+            Self::Damping => "Damping",
+            Self::LowCrossover => "Low crossover",
+            Self::HighCrossover => "High crossover",
+            Self::Diffusion => "Diffusion",
+            Self::ModDepth => "Mod depth",
+            Self::ModRate => "Mod rate",
+            Self::PreDelay => "Pre-delay",
+            Self::EchoFeedback => "Echo feedback",
+            Self::EchoMix => "Echo mix",
+            Self::DuckAmount => "Ducking",
+            Self::DuckThreshold => "Ducking threshold",
+            Self::DuckRelease => "Ducking release",
+            Self::Width => "Width",
+            Self::Freeze => "Freeze",
         }
     }
 
@@ -71,13 +147,57 @@ impl Param {
         match self {
             Self::Output => "Ausgang",
             Self::Bypass => "Umgehen",
+            Self::Mix => "Mischung",
+            Self::Size => "Größe",
+            Self::Time => "Zeit",
+            Self::Bass => "Bass",
+            Self::Damping => "Dämpfung",
+            Self::LowCrossover => "Übergang tief",
+            Self::HighCrossover => "Übergang hoch",
+            Self::Diffusion => "Diffusion",
+            Self::ModDepth => "Modulationstiefe",
+            Self::ModRate => "Modulationsrate",
+            Self::PreDelay => "Vorverzögerung",
+            Self::EchoFeedback => "Echo-Rückkopplung",
+            Self::EchoMix => "Echo-Anteil",
+            Self::DuckAmount => "Ducking",
+            Self::DuckThreshold => "Ducking-Schwelle",
+            Self::DuckRelease => "Ducking-Freigabe",
+            Self::Width => "Breite",
+            Self::Freeze => "Einfrieren",
+        }
+    }
+}
+
+/// The two states of a switch, e.g. of the bypass, as hosts show them.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum Switch {
+    /// Switched off.
+    Off,
+    /// Switched on.
+    On,
+}
+
+impl Switch {
+    /// Both states.
+    pub const ALL: [Self; 2] = [Self::Off, Self::On];
+
+    /// The state's name in a language.
+    #[must_use]
+    pub fn name(self, lang: Lang) -> &'static str {
+        match (lang, self) {
+            (Lang::En, Self::Off) => "Off",
+            (Lang::En, Self::On) => "On",
+            (Lang::De, Self::Off) => "Aus",
+            (Lang::De, Self::On) => "An",
         }
     }
 }
 
 #[cfg(test)]
 mod tests {
-    use super::{Lang, Param};
+    use super::{Lang, Param, Switch};
+    use std::collections::HashSet;
 
     #[test]
     fn german_locales() {
@@ -105,9 +225,19 @@ mod tests {
     }
 
     #[test]
+    fn switches_have_names_in_every_language() {
+        for lang in Lang::ALL {
+            assert_ne!(Switch::Off.name(lang), Switch::On.name(lang));
+        }
+        assert_eq!(Switch::On.name(Lang::De), "An");
+        assert_eq!(Switch::ALL.len(), 2);
+    }
+
+    #[test]
     fn names_differ_between_parameters() {
         for lang in Lang::ALL {
-            assert_ne!(Param::Output.name(lang), Param::Bypass.name(lang));
+            let names: HashSet<&str> = Param::ALL.iter().map(|p| p.name(lang)).collect();
+            assert_eq!(names.len(), Param::ALL.len(), "{lang:?}");
         }
     }
 }

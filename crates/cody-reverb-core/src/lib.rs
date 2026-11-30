@@ -5,5 +5,10 @@
 //! `crates/cody-reverb`, connects it to the hosts through nih-plug. The dependencies of this crate
 //! are only crates without plugin APIs, GUI or I/O; `make lint` checks that.
 
+pub mod analysis;
+pub mod dsp;
+pub mod engine;
 pub mod gain;
 pub mod i18n;
+pub mod params;
+pub mod reverb;

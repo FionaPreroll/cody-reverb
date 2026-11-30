@@ -24,6 +24,9 @@ cody-reverb-core = { path = "crates/cody-reverb-core" }
 nih_plug = { git = "https://github.com/FionaPreroll/nih-plug.git", rev = "42b818b5b7db8eff5d894918d9a82d74ca47a0e5", default-features = false, features = ["vst3"] }
 nih_plug_xtask = { git = "https://github.com/FionaPreroll/nih-plug.git", rev = "42b818b5b7db8eff5d894918d9a82d74ca47a0e5" }
 sys-locale = "0.3.2"
+# Only for xtask: its errors, as those of nih_plug_xtask, and WAV files of the rendered sound.
+anyhow = "1.0.105"
+hound = "3.5.1"
 
 [workspace.lints.rust]
 unsafe_code = "forbid"
