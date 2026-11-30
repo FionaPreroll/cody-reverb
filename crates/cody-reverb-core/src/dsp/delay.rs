@@ -58,7 +58,8 @@ impl DelayLine {
     /// Writes the next sample.
     pub fn push(&mut self, sample: f32) {
         self.newest = (self.newest + 1) & self.mask;
-        if let Some(slot) = self.buffer.get_mut(self.newest) {
+        // The slot is always there: the position is masked to the length.
+        for slot in self.buffer.iter_mut().skip(self.newest).take(1) {
             *slot = super::flush(sample);
         }
     }
