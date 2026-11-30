@@ -2,7 +2,7 @@
 
 Cody Reverb is an algorithmic stereo reverb as a VST3 and CLAP plugin for Windows, macOS and Linux, written in Rust: a feedback delay network with pre-delay and ducking, four effects in an order of your choice (degrade, flanger, chorus, distortion), and an EQ before and after. It is meant to sound the same at every sample rate and to need only a few percent of one CPU core.
 
-> **Early development.** So far Cody Reverb is the frame of the plugin: an output level and a bypass, built and checked for all three systems. The reverb, the effects and the window follow.
+> **Early development.** So far Cody Reverb is the reverb, with its pre-delay, echoes and ducking, controlled through the host's parameters. The effects, the EQs, the window and presets follow.
 
 ## Installing
 
@@ -30,10 +30,23 @@ Then let your DAW rescan its plugins again.
 
 | Parameter | Range | What it does |
 |---|---|---|
+| Mix | 0 to 100 % | The share of the reverb, at equal power with the dry signal |
+| Size | 0 to 100 % | The size of the room. Changing it while the reverb rings bends its pitch, like tape |
+| Time | 0.1 to 30 s | How long the reverb takes to fall by 60 dB, in the middle band |
+| Bass | 0.5 to 2 × | The time below the low crossover, as a factor of the time |
+| Damping | 0 to 100 % | How much faster the highs die away above the high crossover, up to ten times |
+| Low crossover, High crossover | 50 to 1000 Hz, 1 to 16 kHz | Where the bass and the damping take over |
+| Diffusion | 0 to 100 % | How fast the echoes grow dense |
+| Mod depth, Mod rate | 0 to 2 ms, 0.05 to 5 Hz | How far and how fast the delay lines drift, which smooths out metallic resonances |
+| Pre-delay | 0 to 1000 ms | The delay before the reverb |
+| Echo feedback, Echo mix | 0 to 95 %, 0 to 100 % | Repeats of the pre-delay, each a little darker, and how much of them you hear beside the reverb |
+| Ducking, Ducking threshold, Ducking release | 0 to 30 dB, −60 to 0 dB, 20 to 2000 ms | Lowers the reverb, by up to the ducking, while the input is above the threshold, and lets it back in the release |
+| Width | 0 to 200 % | The stereo width of the reverb, from mono to extra wide |
+| Freeze | on, off | Holds the reverb forever and takes no new input |
 | Output | −24 to +12 dB | The output level |
 | Bypass | on, off | Passes the signal through unchanged |
 
-Changes of both fade over 20 ms, so they don't click. The parameter names follow the language of your operating system: German on German systems, English on all others.
+Every change is smoothed or faded, so turning or automating a parameter doesn't click. The reverb sounds the same at every sample rate from 44.1 to 192 kHz and has no latency. The parameter names and values follow the language of your operating system: German on German systems, English on all others.
 
 ## Documentation
 

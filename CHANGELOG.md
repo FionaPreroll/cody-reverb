@@ -6,5 +6,8 @@ All changes users of Cody Reverb can notice are listed here. The format follows 
 
 ### Added
 
-- Cody Reverb as a VST3 and a CLAP plugin for Windows, macOS (Intel and Apple silicon) and Linux, see [Installing](README.md#installing). So far it has an output level and a bypass, both faded over 20 ms; the reverb follows.
+- Cody Reverb as a VST3 and a CLAP plugin for Windows, macOS (Intel and Apple silicon) and Linux, see [Installing](README.md#installing), with an output level and a bypass, both faded over 20 ms.
 - Parameter names in English and German, in the language of the operating system.
+- The reverb: a feedback delay network of 16 lines with size, time, bass and damping in three bands with two crossovers, diffusion, and modulation, which sounds the same at every sample rate from 44.1 to 192 kHz.
+- A pre-delay of up to 1 s with echo feedback and an echo mix, ducking with threshold and release, width, freeze and an equal-power mix.
+- Parameter values shown and typed in the language of the operating system, e.g. "2,50 s" in German.
