@@ -1,0 +1,4 @@
+# The names of the bundles that `cargo xtask bundle` writes, e.g. CodyReverb.vst3 and
+# CodyReverb.clap. In the hosts, the plugin is called "Cody Reverb".
+[cody-reverb]
+name = "CodyReverb"
