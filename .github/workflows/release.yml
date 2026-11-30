@@ -102,9 +102,11 @@ jobs:
       - name: Check the CLAP bundle (clap-validator)
         run: clap-validator validate target/bundled/CodyReverb.clap
       - name: Install pluginval
-        # Only the archive with the checksum pinned above.
+        # Only the archive with the checksum pinned above. GitHub's release downloads fail now and
+        # then halfway, so curl tries again, on any error.
         run: |
-          curl --fail --silent --show-error --location --output pluginval.zip \
+          curl --fail --silent --show-error --location --retry 5 --retry-all-errors --retry-delay 10 \
+            --output pluginval.zip \
             "https://github.com/Tracktion/pluginval/releases/download/$PLUGINVAL_VERSION/pluginval_$PLUGINVAL_OS.zip"
           # Compares the hash itself: the check modes of GNU's sha256sum, macOS 15's BSD sha256sum
           # and shasum take different arguments.
