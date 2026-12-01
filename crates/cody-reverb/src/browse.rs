@@ -164,9 +164,16 @@ impl Dialog {
 
 /// Runs a dialog on the main thread once the frame that opens it is over, outside baseview's
 /// handler.
-#[cfg(target_os = "macos")]
+#[cfg(all(target_os = "macos", not(test)))]
 fn on_main_queue(dialog: impl FnOnce() + Send + 'static) {
     dispatch2::DispatchQueue::main().exec_async(dialog);
+}
+
+/// In the tests, the main thread doesn't run the main queue, which would leave the dialog waiting
+/// for good: it runs at once.
+#[cfg(all(target_os = "macos", test))]
+fn on_main_queue(dialog: impl FnOnce() + Send + 'static) {
+    dialog();
 }
 
 /// Notes what a dialog ended with; nothing if it was cancelled.
