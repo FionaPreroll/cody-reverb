@@ -1,21 +1,27 @@
 //! The window, drawn with egui, in three tabs: the main controls with the effects and their order;
-//! all parameters of the reverb and the effects; and the EQs with their curves. An about window
-//! names the libraries and the research.
+//! all parameters of the reverb and the effects; and the EQs with their curves. Above them the
+//! presets: the factory presets, loading and saving files, and the randomizer, which leaves the
+//! locked parameters alone. An about window names the libraries and the research.
 //!
 //! Only showing and setting parameters: the sliders are nih-plug's, which tell the host where an
 //! automation gesture starts and ends, reset on a double click, and take typed values in the
 //! system's language, through the core's parameter model. The curves come from the core too.
 
-use std::sync::Arc;
+use std::sync::{Arc, PoisonError};
+use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use cody_reverb_core::about::{LIBRARIES, SOURCES};
 use cody_reverb_core::chain::{Order, SLOTS};
 use cody_reverb_core::eq::{self, Place};
-use cody_reverb_core::i18n::{Lang, Param, Slot, Text};
+use cody_reverb_core::factory;
+use cody_reverb_core::i18n::{Factory, Lang, Message, Param, Slot, Text};
+use cody_reverb_core::preset::Preset;
+use cody_reverb_core::random;
 use nih_plug::prelude::{BoolParam, Editor, ParamSetter};
 use nih_plug_egui::egui::{self, Color32, Pos2, Rect, Shape, Stroke, Vec2};
 use nih_plug_egui::{create_egui_editor, widgets};
 
+use crate::browse::{Dialog, Outcome};
 use crate::{CodyReverbParams, theme};
 
 /// The size of the window, in logical pixels.
@@ -26,7 +32,7 @@ pub const SIZE: (u32, u32) = (900, 640);
 pub const TAB_WIDTH: f32 = 96.0;
 
 /// The width of a slider, in logical pixels.
-const SLIDER_WIDTH: f32 = 170.0;
+const SLIDER_WIDTH: f32 = 140.0;
 
 /// The sample rate the curves of the EQs are drawn at: the matched filters have nearly the same
 /// response at every rate, see `cody_reverb_core::dsp::biquad`.
@@ -36,6 +42,12 @@ const CURVE_DB: f32 = 24.0;
 const CURVE_HZ: (f32, f32) = (20.0, 20_000.0);
 /// The number of points of a curve.
 const CURVE_POINTS: u16 = 200;
+
+/// How often the window looks whether the dialog is done, while it is open.
+const POLL_FRAME: Duration = Duration::from_millis(100);
+
+/// The width of the list of presets, in logical pixels.
+const PRESETS_WIDTH: f32 = 240.0;
 
 /// The tabs of the window.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
@@ -55,6 +67,10 @@ struct State {
     tab: Tab,
     /// Whether the about window is open.
     about: bool,
+    /// The dialog that loads or saves a preset file.
+    dialog: Dialog,
+    /// What the window says of the last preset file, if anything.
+    message: Option<Message>,
 }
 
 /// The window of the plugin, for nih-plug.
@@ -67,6 +83,8 @@ pub fn create(params: Arc<CodyReverbParams>) -> Option<Box<dyn Editor>> {
             params,
             tab: Tab::Main,
             about: false,
+            dialog: Dialog::default(),
+            message: None,
         },
         |ctx, _| theme::apply(ctx),
         draw,
@@ -100,8 +118,13 @@ fn draw(ctx: &egui::Context, setter: &ParamSetter, state: &mut State) {
                 switch(ui, setter, &params.bypass, Param::Bypass.name(lang));
             });
         });
+        ui.add_space(2.0);
+        presets(ui, setter, state);
         ui.add_space(4.0);
     });
+    if state.dialog.is_open() {
+        ctx.request_repaint_after(POLL_FRAME);
+    }
     egui::CentralPanel::default().show(ctx, |ui| {
         egui::ScrollArea::vertical().show(ui, |ui| match state.tab {
             Tab::Main => main(ui, setter, &params),
@@ -114,9 +137,130 @@ fn draw(ctx: &egui::Context, setter: &ParamSetter, state: &mut State) {
     }
 }
 
-/// A row of a grid: a parameter's name, and its slider or switch.
+/// Sets the parameters to a preset's values, each as one gesture, and shows its name.
+fn apply(setter: &ParamSetter, params: &CodyReverbParams, preset: &Preset) {
+    for (param, value) in preset.values() {
+        if let Some(float) = params.float(param) {
+            setter.begin_set_parameter(float);
+            setter.set_parameter(float, value);
+            setter.end_set_parameter(float);
+        } else if let Some(on) = params.switch(param) {
+            setter.begin_set_parameter(on);
+            setter.set_parameter(on, value >= 0.5);
+            setter.end_set_parameter(on);
+        } else if let Some(choice) = params.choice(param) {
+            #[expect(
+                clippy::cast_possible_truncation,
+                reason = "a preset's values are in their ranges"
+            )]
+            let index = value.round() as i32;
+            setter.begin_set_parameter(choice);
+            setter.set_parameter(choice, index);
+            setter.end_set_parameter(choice);
+        }
+    }
+    preset.name().clone_into(
+        &mut params
+            .preset_name
+            .write()
+            .unwrap_or_else(PoisonError::into_inner),
+    );
+}
+
+/// The presets: the list of factory presets with the current name, loading and saving files, the
+/// randomizer, and what the window says of the last file.
+fn presets(ui: &mut egui::Ui, setter: &ParamSetter, state: &mut State) {
+    let params = state.params.clone();
+    let lang = params.lang;
+    if let Some(outcome) = state.dialog.take() {
+        state.message = match outcome {
+            Outcome::Loaded(text) => match Preset::from_json(&text) {
+                Ok(preset) => {
+                    apply(setter, &params, &preset);
+                    None
+                }
+                Err(error) => Some(error.message()),
+            },
+            Outcome::Saved => Some(Message::Saved),
+            Outcome::Failed(message) => Some(message),
+        };
+    }
+    let name = params
+        .preset_name
+        .read()
+        .unwrap_or_else(PoisonError::into_inner)
+        .clone();
+    ui.horizontal(|ui| {
+        ui.label(Text::Presets.get(lang));
+        egui::ComboBox::from_id_salt("presets")
+            .selected_text(&name)
+            .width(PRESETS_WIDTH)
+            .show_ui(ui, |ui| {
+                for preset in Factory::ALL {
+                    if ui.selectable_label(false, preset.name(lang)).clicked() {
+                        apply(setter, &params, &factory::preset(preset, lang));
+                        state.message = None;
+                    }
+                }
+            });
+        let idle = !state.dialog.is_open();
+        if ui
+            .add_enabled(idle, egui::Button::new(Text::LoadPreset.get(lang)))
+            .clicked()
+        {
+            state.message = None;
+            state.dialog.load(lang);
+        }
+        if ui
+            .add_enabled(idle, egui::Button::new(Text::SavePreset.get(lang)))
+            .clicked()
+        {
+            state.message = None;
+            let preset = Preset::capture(&name, &|param| params.value(param));
+            state.dialog.save(lang, preset.name(), preset.to_json());
+        }
+        if ui.button(Text::Randomize.get(lang)).clicked() {
+            state.message = None;
+            // The time is a seed good enough for dice.
+            let seed = SystemTime::now()
+                .duration_since(UNIX_EPOCH)
+                .map_or(1, |since| since.subsec_nanos());
+            let locks = params
+                .locks
+                .read()
+                .unwrap_or_else(PoisonError::into_inner)
+                .clone();
+            let preset = random::randomize(
+                Text::RandomName.get(lang),
+                &|param| params.value(param),
+                &locks,
+                seed,
+            );
+            apply(setter, &params, &preset);
+        }
+        if let Some(message) = state.message {
+            ui.weak(message.get(lang));
+        }
+    });
+}
+
+/// A row of a grid: the lock of a parameter that the randomizer sets, its name, and its slider or
+/// switch.
 fn row(ui: &mut egui::Ui, setter: &ParamSetter, params: &CodyReverbParams, param: Param) {
     let lang = params.lang;
+    if random::range(param).is_some() {
+        let mut locks = params.locks.write().unwrap_or_else(PoisonError::into_inner);
+        let mut locked = locks.is_locked(param);
+        if ui
+            .checkbox(&mut locked, "")
+            .on_hover_text(Text::LockHint.get(lang))
+            .changed()
+        {
+            locks.set(param, locked);
+        }
+    } else {
+        ui.label("");
+    }
     ui.label(param.name(lang));
     if let Some(float) = params.float(param) {
         ui.add(widgets::ParamSlider::for_param(float, setter).with_width(SLIDER_WIDTH));
@@ -148,7 +292,7 @@ fn grid(
     rows: &[Param],
 ) {
     egui::Grid::new(id)
-        .num_columns(2)
+        .num_columns(3)
         .spacing(Vec2::new(12.0, 6.0))
         .show(ui, |ui| {
             for param in rows {

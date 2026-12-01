@@ -53,6 +53,18 @@ cargo xtask measure rev_bass=1 rev_damping=0
 
 All of them run in release mode, which also shows the load: `time cargo xtask render target/ir.wav --seconds 60` processes a minute of audio at 48 kHz. On one core of a cloud development container it took 1.9 s, about 3 % of the core, and four times as long at 192 kHz.
 
+## Fuzzing
+
+Every parser of input from outside, so far the preset files and the locks in the plugin's saved state, has a fuzz target in `fuzz/`, a workspace of its own, run with cargo-fuzz and libFuzzer; [fuzz/README.md](../fuzz/README.md) describes the targets, how to run them and what to do when one fails. They need nightly Rust and cargo-fuzz:
+
+```sh
+rustup toolchain install nightly
+cargo install cargo-fuzz
+make fuzz
+```
+
+`make fuzz` runs each target for a minute, `make fuzz FUZZ_SECONDS=600` for ten. `cargo test` runs each target's function on a few inputs as a smoke test, without nightly.
+
 ## Screenshots
 
 `make screenshots` takes pictures of the window, in English and German, without a DAW and without a graphics card, as CI does in `screenshots.yml`, and writes them to `target/screenshots`: `en-main.png`, `de-main.png`, and those of the details, the EQ and the about window. It needs Linux and the tools from `utils/install-linux-deps.sh --screenshots`.
@@ -64,6 +76,7 @@ All of them run in release mode, which also shows the load: `time cargo xtask re
 - **nih-plug from AudioRef's fork:** nih-plug isn't on crates.io, and its upstream is in maintenance mode, so Cody Reverb uses AudioRef's fork, [FionaPreroll/nih-plug](https://github.com/FionaPreroll/nih-plug), branch `main`, pinned in `Cargo.toml` to the same commit as AudioRef. The fork has these fixes over upstream: the CLAP state's length prefix isn't trusted, the host is asked to rescan the parameters after it loaded state, VST3 hands the plugin the process mode the host just set, and egui hands the host the keys it doesn't use. `deny.toml` allows exactly the fork and the git repositories it pins itself: clap-sys, vst3-sys and reflink, and baseview and egui-baseview for the window.
 - **GPLv3:** nih-plug is ISC, its VST3 bindings (vst3-sys) are GPLv3, so Cody Reverb is GPL-3.0-only.
 - **atty:** nih-plug's logger, nih_log, depends on atty, which is unmaintained (RUSTSEC-2024-0375). It only asks whether stderr is a terminal; `deny.toml` ignores the advisory until nih-plug drops it.
+- **serde and serde_json** read and write the presets and the locks, as in AudioRef. **rfd** shows the system's dialog for preset files, through the desktop portal on Linux, so the plugin links no GTK; **dispatch2** queues it on macOS's main thread, as in AudioRef.
 - **ttf-parser:** egui reads its fonts with ttf-parser, which is unmaintained (RUSTSEC-2026-0192). It reads only the fonts built into the plugin, never one from outside; `deny.toml` ignores the advisory until egui moves to skrifa. egui's fonts come under the Ubuntu Font Licence and the SIL Open Font License, which `deny.toml` allows for them only.
 - **vst3-sys and Rust 1.99:** the macros of vst3-sys end expressions with a semicolon, which Rust 1.99 warns of (`semicolon_in_expressions_from_non_local_macros`) and a later Rust will refuse. `crates/cody-reverb` allows the warning; it needs a fix in vst3-sys before Rust turns it into an error.
 - **xtask only:** [hound](https://crates.io/crates/hound) writes the rendered WAV files and [anyhow](https://crates.io/crates/anyhow) carries the errors of the tasks, as in nih-plug's xtask. Neither is part of the plugin.
@@ -88,6 +101,7 @@ Dependabot doesn't move nih-plug, which is pinned to a git commit. To take in ne
 | `deny.yml`, `audit.yml` | pull requests, `main`, weekly | the dependencies, with cargo-deny and cargo-audit |
 | `codeql.yml` | pull requests, `main`, weekly | CodeQL's analysis of the Rust code and of the workflows |
 | `zizmor.yml` | pull requests, `main`, weekly | the workflows, with zizmor: e.g. template injection, permissions, known vulnerable actions |
+| `fuzz.yml` | pull requests, weekly | each fuzz target, for 30 seconds on pull requests and 15 minutes once a week; the input of a failure is an artifact |
 | `screenshots.yml` | pull requests, `main` | the window opens, drawn on Xvfb, in English and German; the pictures are an artifact of the run, see [Screenshots](#screenshots) |
 | `release.yml` | pull requests, `main`, version tags | the tests and the VST3 and CLAP bundles on Windows, macOS (universal, signed ad hoc) and Linux, the CLAP bundles checked with clap-validator, the VST3 bundles with pluginval at strictness 10; publishes them for `main` as the pre-release `snapshot` and for version tags as releases, see [Changelog and versions](#changelog-and-versions) |
 

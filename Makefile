@@ -12,6 +12,7 @@
 #   coverage      : Measure the test coverage and fail below COVERAGE_MIN percent of lines or functions (needs cargo-llvm-cov).
 #   deny          : Check the dependencies' advisories, licenses and sources (needs cargo-deny).
 #   zizmor        : Audit the GitHub Actions workflows for security problems (needs zizmor).
+#   fuzz          : Run each fuzz target for FUZZ_SECONDS seconds (needs nightly Rust and cargo-fuzz).
 #   screenshots   : Take screenshots of the window, in English and German, to target/screenshots (Linux).
 #   clean         : Clean build artifacts using Cargo's built-in clean command.
 #   version       : Prepare a release: set VERSION in Cargo.toml, Cargo.lock and CHANGELOG.md.
@@ -23,6 +24,9 @@
 #   make bundle
 #       Writes CodyReverb.vst3 and CodyReverb.clap to target/bundled.
 #
+#   make fuzz FUZZ_SECONDS=600
+#       Runs each fuzz target for ten minutes.
+#
 #   make screenshots
 #       Writes en-main.png, de-main.png and the others to target/screenshots.
 #
@@ -30,7 +34,7 @@
 #       Prepares the release of version 0.1.0.
 #############################################
 
-.PHONY: all build bundle lint lint_fix check test coverage deny zizmor screenshots clean version
+.PHONY: all build bundle lint lint_fix check test coverage deny zizmor fuzz screenshots clean version
 
 # The share of lines, and of functions, that the tests must cover, in percent, see the target
 # coverage.
@@ -148,6 +152,19 @@ zizmor:
 # docs/DEVELOPMENT.md.
 version:
 	@./utils/set-version.sh "$(VERSION)"
+
+# Seconds to run each fuzz target for, see the target fuzz.
+FUZZ_SECONDS ?= 60
+
+# Run each fuzz target in fuzz/ for FUZZ_SECONDS seconds, e.g. make fuzz FUZZ_SECONDS=600.
+# Stops at the first failure; fuzz/README.md describes how to reproduce it.
+# Install the tools with: rustup toolchain install nightly && cargo install cargo-fuzz
+# * (This target is called by CI as well.)
+fuzz:
+	@cd fuzz && for target in $$(cargo +nightly fuzz list); do \
+		echo "Fuzzing $$target for $(FUZZ_SECONDS) seconds..."; \
+		cargo +nightly fuzz run $$target -- -max_total_time=$(FUZZ_SECONDS) -dict=cody-reverb.dict || exit 1; \
+	done
 
 # Take screenshots of the window, without a DAW or a graphics card: the plugin runs as a
 # standalone program on Xvfb, see Screenshots in docs/DEVELOPMENT.md.

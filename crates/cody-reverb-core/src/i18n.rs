@@ -435,11 +435,25 @@ pub enum Text {
     BasedOn,
     /// The button that closes a window.
     Close,
+    /// The label of the list of presets.
+    Presets,
+    /// The button that loads a preset file.
+    LoadPreset,
+    /// The button that saves a preset file.
+    SavePreset,
+    /// The button that sets the parameters that aren't locked to random values.
+    Randomize,
+    /// The name of a preset of random values.
+    RandomName,
+    /// The tooltip of a parameter's lock.
+    LockHint,
+    /// The name of the preset files in the dialog.
+    PresetFiles,
 }
 
 impl Text {
     /// All texts.
-    pub const ALL: [Self; 21] = [
+    pub const ALL: [Self; 28] = [
         Self::Main,
         Self::Details,
         Self::Eq,
@@ -461,6 +475,13 @@ impl Text {
         Self::BuiltWith,
         Self::BasedOn,
         Self::Close,
+        Self::Presets,
+        Self::LoadPreset,
+        Self::SavePreset,
+        Self::Randomize,
+        Self::RandomName,
+        Self::LockHint,
+        Self::PresetFiles,
     ];
 
     /// The text in a language.
@@ -495,6 +516,13 @@ impl Text {
             Self::BuiltWith => "Built with",
             Self::BasedOn => "Based on",
             Self::Close => "Close",
+            Self::Presets => "Preset",
+            Self::LoadPreset => "Load…",
+            Self::SavePreset => "Save…",
+            Self::Randomize => "Randomize",
+            Self::RandomName => "Random",
+            Self::LockHint => "Locked: randomizing keeps it",
+            Self::PresetFiles => "Cody Reverb presets",
         }
     }
 
@@ -523,6 +551,156 @@ impl Text {
             Self::BuiltWith => "Gebaut mit",
             Self::BasedOn => "Beruht auf",
             Self::Close => "Schließen",
+            Self::Presets => "Preset",
+            Self::LoadPreset => "Laden…",
+            Self::SavePreset => "Speichern…",
+            Self::Randomize => "Würfeln",
+            Self::RandomName => "Zufall",
+            Self::LockHint => "Gesperrt: Würfeln behält ihn",
+            Self::PresetFiles => "Cody-Reverb-Presets",
+        }
+    }
+}
+
+/// The names of the factory presets, see [`crate::factory`].
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum Factory {
+    /// The factory preset "Default".
+    Default,
+    /// The factory preset "Small room".
+    SmallRoom,
+    /// The factory preset "Concert hall".
+    ConcertHall,
+    /// The factory preset "Plate".
+    Plate,
+    /// The factory preset "Cathedral".
+    Cathedral,
+    /// The factory preset "Ambient wash".
+    AmbientWash,
+    /// The factory preset "Endless pad".
+    EndlessPad,
+    /// The factory preset "Slapback echo".
+    Slapback,
+    /// The factory preset "Lo-fi room".
+    LoFiRoom,
+    /// The factory preset "Driven chamber".
+    DrivenChamber,
+    /// The factory preset "Ducked vocal".
+    DuckedVocal,
+    /// The factory preset "Flanged space".
+    FlangedSpace,
+}
+
+impl Factory {
+    /// All factory presets, in the order of the list.
+    pub const ALL: [Self; 12] = [
+        Self::Default,
+        Self::SmallRoom,
+        Self::ConcertHall,
+        Self::Plate,
+        Self::Cathedral,
+        Self::AmbientWash,
+        Self::EndlessPad,
+        Self::Slapback,
+        Self::LoFiRoom,
+        Self::DrivenChamber,
+        Self::DuckedVocal,
+        Self::FlangedSpace,
+    ];
+
+    /// The preset's name in a language.
+    #[must_use]
+    pub fn name(self, lang: Lang) -> &'static str {
+        match (lang, self) {
+            (Lang::En, Self::Default) => "Default",
+            (Lang::De, Self::Default) => "Standard",
+            (Lang::En, Self::SmallRoom) => "Small room",
+            (Lang::De, Self::SmallRoom) => "Kleiner Raum",
+            (Lang::En, Self::ConcertHall) => "Concert hall",
+            (Lang::De, Self::ConcertHall) => "Konzertsaal",
+            (Lang::En, Self::Plate) => "Plate",
+            (Lang::De, Self::Plate) => "Platte",
+            (Lang::En, Self::Cathedral) => "Cathedral",
+            (Lang::De, Self::Cathedral) => "Kathedrale",
+            (Lang::En, Self::AmbientWash) => "Ambient wash",
+            (Lang::De, Self::AmbientWash) => "Ambient-Fläche",
+            (Lang::En, Self::EndlessPad) => "Endless pad",
+            (Lang::De, Self::EndlessPad) => "Endlose Fläche",
+            (Lang::En, Self::Slapback) => "Slapback echo",
+            (Lang::De, Self::Slapback) => "Slapback-Echo",
+            (Lang::En, Self::LoFiRoom) => "Lo-fi room",
+            (Lang::De, Self::LoFiRoom) => "Lo-Fi-Raum",
+            (Lang::En, Self::DrivenChamber) => "Driven chamber",
+            (Lang::De, Self::DrivenChamber) => "Verzerrte Kammer",
+            (Lang::En, Self::DuckedVocal) => "Ducked vocal",
+            (Lang::De, Self::DuckedVocal) => "Gesang mit Ducking",
+            (Lang::En, Self::FlangedSpace) => "Flanged space",
+            (Lang::De, Self::FlangedSpace) => "Flanger-Raum",
+        }
+    }
+}
+
+/// The messages of the window about preset files.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum Message {
+    /// "The file is larger than 64 KB, too large for a preset."
+    TooLarge,
+    /// "The file isn't a preset."
+    Invalid,
+    /// "The file isn't a preset of Cody Reverb."
+    NotAPreset,
+    /// "The preset was made by a newer version of Cody Reverb."
+    Newer,
+    /// "The file couldn't be read."
+    ReadFailed,
+    /// "The file couldn't be written."
+    WriteFailed,
+    /// "Saved."
+    Saved,
+}
+
+impl Message {
+    /// All messages.
+    pub const ALL: [Self; 7] = [
+        Self::TooLarge,
+        Self::Invalid,
+        Self::NotAPreset,
+        Self::Newer,
+        Self::ReadFailed,
+        Self::WriteFailed,
+        Self::Saved,
+    ];
+
+    /// The message in a language.
+    #[must_use]
+    pub fn get(self, lang: Lang) -> &'static str {
+        match lang {
+            Lang::En => self.en(),
+            Lang::De => self.de(),
+        }
+    }
+
+    fn en(self) -> &'static str {
+        match self {
+            Self::TooLarge => "The file is larger than 64 KB, too large for a preset.",
+            Self::Invalid => "The file isn't a preset.",
+            Self::NotAPreset => "The file isn't a preset of Cody Reverb.",
+            Self::Newer => "The preset was made by a newer version of Cody Reverb.",
+            Self::ReadFailed => "The file couldn't be read.",
+            Self::WriteFailed => "The file couldn't be written.",
+            Self::Saved => "Saved.",
+        }
+    }
+
+    fn de(self) -> &'static str {
+        match self {
+            Self::TooLarge => "Die Datei ist größer als 64 KB, zu groß für ein Preset.",
+            Self::Invalid => "Die Datei ist kein Preset.",
+            Self::NotAPreset => "Die Datei ist kein Preset von Cody Reverb.",
+            Self::Newer => "Das Preset stammt von einer neueren Version von Cody Reverb.",
+            Self::ReadFailed => "Die Datei ließ sich nicht lesen.",
+            Self::WriteFailed => "Die Datei ließ sich nicht schreiben.",
+            Self::Saved => "Gespeichert.",
         }
     }
 }
@@ -554,7 +732,7 @@ impl Switch {
 
 #[cfg(test)]
 mod tests {
-    use super::{Lang, Param, Slot, Switch, Text};
+    use super::{Factory, Lang, Message, Param, Slot, Switch, Text};
     use std::collections::HashSet;
 
     #[test]
@@ -590,6 +768,18 @@ mod tests {
             }
         }
         assert_eq!(Text::Close.get(Lang::De), "Schließen");
+    }
+
+    #[test]
+    fn factory_presets_and_messages_are_in_every_language() {
+        for lang in Lang::ALL {
+            let names: HashSet<&str> = Factory::ALL.iter().map(|f| f.name(lang)).collect();
+            assert_eq!(names.len(), Factory::ALL.len());
+            for message in Message::ALL {
+                assert_ne!(message.get(lang), "");
+            }
+        }
+        assert_eq!(Factory::Plate.name(Lang::De), "Platte");
     }
 
     #[test]

@@ -1,22 +1,22 @@
 # Architecture
 
-How Cody Reverb is built inside: its crates, its threads, the path of the signal and the window. So far the plugin is the reverb with its pre-delay, echoes and ducking, four effects in an order of the user's choice, an EQ before and after them, dry/wet, wet level, output level and bypass, and a window for all of it. The presets come next, in the crates described here.
+How Cody Reverb is built inside: its crates, its threads, the path of the signal and the window. So far the plugin is the reverb with its pre-delay, echoes and ducking, four effects in an order of the user's choice, an EQ before and after them, dry/wet, wet level, output level and bypass, a window for all of it, and presets with a randomizer.
 
 ## Crates
 
 | Crate | Holds | Depends on |
 |---|---|---|
-| `crates/cody-reverb-core` | The logic as plain Rust: the building blocks of the signal processing (`dsp`), the reverb (`reverb`), the effects (`effects`), the EQs (`eq`), the chain with its order (`chain`), the processing of the plugin (`engine`), the output level and its fades (`gain`), the parameter model (`params`), the texts (`i18n`), what the about window lists (`about`) and the measurements of the sound (`analysis`). Later also the presets. | No crate with plugin APIs, GUI or I/O; `make lint` checks it |
-| `crates/cody-reverb` | The plugin: nih-plug, the host parameters built from the parameter model, the language of the system, and the window (`editor`, `theme`). Later also the background thread for preset files. | `cody-reverb-core`, nih-plug, nih_plug_egui, sys-locale |
+| `crates/cody-reverb-core` | The logic as plain Rust: the building blocks of the signal processing (`dsp`), the reverb (`reverb`), the effects (`effects`), the EQs (`eq`), the chain with its order (`chain`), the processing of the plugin (`engine`), the output level and its fades (`gain`), the parameter model (`params`), the texts (`i18n`), what the about window lists (`about`), the presets (`preset`, `factory`), the randomizer and its locks (`random`), the entry points of the fuzz targets (`fuzz`) and the measurements of the sound (`analysis`). | serde and serde_json, for the presets and the locks; no crate with plugin APIs, GUI or I/O, `make lint` checks it |
+| `crates/cody-reverb` | The plugin: nih-plug, the host parameters built from the parameter model, the language of the system, the window (`editor`, `theme`), and the dialog for preset files (`browse`). | `cody-reverb-core`, nih-plug, nih_plug_egui, rfd, sys-locale; dispatch2 on macOS |
 | `xtask` | The bundler, `cargo xtask bundle cody-reverb --release`, and the offline rendering, measuring and benchmarking of the sound, `cargo xtask render`, `measure` and `bench`, see [DEVELOPMENT.md](DEVELOPMENT.md#rendering-and-measuring). | nih-plug's xtask, `cody-reverb-core`, hound, anyhow |
 
 The core can be tested without a host, to 100 % of its lines and functions. The plugin crate only translates between nih-plug and the core.
 
-`screenshots/` is a workspace of its own: the plugin as a standalone program, with nih-plug's host for standalone plugins, so CI can take pictures of the window without a DAW, see [DEVELOPMENT.md](DEVELOPMENT.md#screenshots).
+`fuzz/` is a workspace of its own with the fuzz targets, see [fuzz/README.md](../fuzz/README.md). `screenshots/` is one too: the plugin as a standalone program, with nih-plug's host for standalone plugins, so CI can take pictures of the window without a DAW, see [DEVELOPMENT.md](DEVELOPMENT.md#screenshots).
 
 ## Threads
 
-So far only the host's threads run the plugin's code. The audio thread runs `process`, which never allocates, locks or reads files: the engine's delay lines are allocated when the host activates the plugin, for its sample rate, in `initialize`. The window runs on the host's GUI thread and only reads and sets parameters, through nih-plug, which hands their values to the audio thread without locks. Work that does allocate, e.g. reading preset files, will run on a background thread of the plugin's own, as in AudioRef, and hand its results to the audio thread through lock-free queues.
+So far only the host's threads run the plugin's code. The audio thread runs `process`, which never allocates, locks or reads files: the engine's delay lines are allocated when the host activates the plugin, for its sample rate, in `initialize`. The window runs on the host's GUI thread and only reads and sets parameters, through nih-plug, which hands their values to the audio thread without locks. The dialog for preset files runs on a thread of its own on Windows and Linux, which also reads or writes the file, and on macOS on the main thread once the window's frame is over, as macOS shows dialogs only there (`crates/cody-reverb/src/browse.rs`, after AudioRef's); the window takes the outcome through a mutex in each frame. Nothing of it reaches the audio thread but the parameters. Work that does allocate, e.g. reading preset files, will run on a background thread of the plugin's own, as in AudioRef, and hand its results to the audio thread through lock-free queues.
 
 ## The signal
 
@@ -84,6 +84,22 @@ The window (`crates/cody-reverb/src/editor.rs`) is drawn with egui through nih-p
 - **About:** the version, the license, the larger libraries with their licenses, and the research the signal processing rests on (`cody_reverb_core::about`).
 
 Every control is a slider or switch of nih-plug: it tells the host where an automation gesture starts and ends, resets on a double click, and takes typed values in the system's language, through the core's parameter model. Its size is saved with the project (`editor-state`). The tabs and the about button have a fixed width, the same in both languages, so `utils/screenshots.sh` finds them.
+
+## Presets
+
+A preset (`cody_reverb_core::preset`) is a name and a value for every parameter but the bypass, which is the host's, saved as a JSON file that users can read, write and share:
+
+```json
+{ "format": "cody-reverb-preset", "version": 1, "name": "Hall", "values": { "rev_time": 2.5, "rev_size": 0.7 } }
+```
+
+- **Reading never trusts a file:** larger than 64 KB is refused; values are clamped to their ranges; parameters a file doesn't name keep their defaults; IDs this version doesn't know are left out, as a newer version may have added them; names lose control characters and are cut to 64 characters.
+- **Versions:** a file names the version of its format. One of a version this one doesn't know, made by a newer Cody Reverb, is refused with a message; one of an older version is brought up to this one first (`preset::migrate`). Version 1 is the first, so there is nothing to bring up yet.
+- **Factory presets** (`cody_reverb_core::factory`): twelve, from a small room to an endless pad, each the defaults with the values that make it, with names in both languages.
+- **Randomizer** (`cody_reverb_core::random`): new values for the parameters that aren't locked, each within a range that still sounds like a reverb, and the effects and EQs each switched on with a chance of a quarter; the levels, the bypass and the freeze are never randomized. The locks are saved with the project, as the IDs of the locked parameters.
+- **The window** applies a preset by setting each parameter as one gesture, so the host records it like a turn of a control; it shows the name of the last preset, which is saved with the project.
+
+Every parser of input from outside has a fuzz target in `fuzz/`: `preset_file` for the preset files and `saved_locks` for the locks in the saved state, with smoke tests in `cody_reverb_core::fuzz`.
 
 ## Parameters
 

@@ -12,7 +12,12 @@ pub mod dsp;
 pub mod effects;
 pub mod engine;
 pub mod eq;
+pub mod factory;
+#[cfg(any(test, fuzzing))]
+pub mod fuzz;
 pub mod gain;
 pub mod i18n;
 pub mod params;
+pub mod preset;
+pub mod random;
 pub mod reverb;

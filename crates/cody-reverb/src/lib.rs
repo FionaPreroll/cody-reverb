@@ -18,14 +18,16 @@
 )]
 
 use std::num::NonZeroU32;
-use std::sync::Arc;
+use std::sync::{Arc, RwLock};
 
 use cody_reverb_core::engine::Engine;
-use cody_reverb_core::i18n::{Lang, Param};
+use cody_reverb_core::i18n::{Factory, Lang, Param};
 use cody_reverb_core::params::Scale;
+use cody_reverb_core::random::Locks;
 use nih_plug::prelude::*;
 use nih_plug_egui::EguiState;
 
+mod browse;
 pub mod editor;
 mod theme;
 
@@ -54,6 +56,12 @@ pub struct CodyReverbParams {
     pub editor_state: Arc<EguiState>,
     /// The language of the names and values, the system's when the plugin was made.
     pub lang: Lang,
+    /// The parameters the randomizer leaves alone.
+    #[persist = "locks"]
+    pub locks: RwLock<Locks>,
+    /// The name of the preset last loaded, saved or randomized, which the window shows.
+    #[persist = "preset-name"]
+    pub preset_name: RwLock<String>,
     #[id = "output"]
     pub output: FloatParam,
     #[id = "bypass"]
@@ -228,6 +236,8 @@ impl CodyReverbParams {
         Self {
             editor_state: EguiState::from_size(editor::SIZE.0, editor::SIZE.1),
             lang,
+            locks: RwLock::new(Locks::default()),
+            preset_name: RwLock::new(Factory::Default.name(lang).to_owned()),
             output: float(Param::Output, lang),
             bypass: switch(Param::Bypass, lang).make_bypass(),
             mix: float(Param::Mix, lang),

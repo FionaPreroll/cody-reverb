@@ -10,6 +10,8 @@ publish.workspace = true
 
 # Only crates without plugin APIs, GUI or I/O: no nih-plug, no egui, no files. make lint checks it.
 [dependencies]
+serde.workspace = true
+serde_json.workspace = true
 
 [lints]
 workspace = true
