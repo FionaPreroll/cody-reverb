@@ -1,20 +1,22 @@
 # Architecture
 
-How Cody Reverb is built inside: its crates, its threads and the path of the signal. So far the plugin is the reverb with its pre-delay, echoes and ducking, four effects in an order of the user's choice, an EQ before and after them, dry/wet, wet level, output level and bypass. The window and the presets come next, in the crates described here.
+How Cody Reverb is built inside: its crates, its threads, the path of the signal and the window. So far the plugin is the reverb with its pre-delay, echoes and ducking, four effects in an order of the user's choice, an EQ before and after them, dry/wet, wet level, output level and bypass, and a window for all of it. The presets come next, in the crates described here.
 
 ## Crates
 
 | Crate | Holds | Depends on |
 |---|---|---|
-| `crates/cody-reverb-core` | The logic as plain Rust: the building blocks of the signal processing (`dsp`), the reverb (`reverb`), the effects (`effects`), the EQs (`eq`), the chain with its order (`chain`), the processing of the plugin (`engine`), the output level and its fades (`gain`), the parameter model (`params`), the texts (`i18n`) and the measurements of the sound (`analysis`). Later also the presets. | No crate with plugin APIs, GUI or I/O; `make lint` checks it |
-| `crates/cody-reverb` | The plugin: nih-plug, the host parameters built from the parameter model, and the language of the system. Later also the window, the background thread for preset files, and the saved state. | `cody-reverb-core`, nih-plug, sys-locale |
+| `crates/cody-reverb-core` | The logic as plain Rust: the building blocks of the signal processing (`dsp`), the reverb (`reverb`), the effects (`effects`), the EQs (`eq`), the chain with its order (`chain`), the processing of the plugin (`engine`), the output level and its fades (`gain`), the parameter model (`params`), the texts (`i18n`), what the about window lists (`about`) and the measurements of the sound (`analysis`). Later also the presets. | No crate with plugin APIs, GUI or I/O; `make lint` checks it |
+| `crates/cody-reverb` | The plugin: nih-plug, the host parameters built from the parameter model, the language of the system, and the window (`editor`, `theme`). Later also the background thread for preset files. | `cody-reverb-core`, nih-plug, nih_plug_egui, sys-locale |
 | `xtask` | The bundler, `cargo xtask bundle cody-reverb --release`, and the offline rendering, measuring and benchmarking of the sound, `cargo xtask render`, `measure` and `bench`, see [DEVELOPMENT.md](DEVELOPMENT.md#rendering-and-measuring). | nih-plug's xtask, `cody-reverb-core`, hound, anyhow |
 
 The core can be tested without a host, to 100 % of its lines and functions. The plugin crate only translates between nih-plug and the core.
 
+`screenshots/` is a workspace of its own: the plugin as a standalone program, with nih-plug's host for standalone plugins, so CI can take pictures of the window without a DAW, see [DEVELOPMENT.md](DEVELOPMENT.md#screenshots).
+
 ## Threads
 
-So far only the host's threads run the plugin's code. The audio thread runs `process`, which never allocates, locks or reads files: the engine's delay lines are allocated when the host activates the plugin, for its sample rate, in `initialize`. Work that does allocate, e.g. reading preset files, will run on a background thread of the plugin's own, as in AudioRef, and hand its results to the audio thread through lock-free queues.
+So far only the host's threads run the plugin's code. The audio thread runs `process`, which never allocates, locks or reads files: the engine's delay lines are allocated when the host activates the plugin, for its sample rate, in `initialize`. The window runs on the host's GUI thread and only reads and sets parameters, through nih-plug, which hands their values to the audio thread without locks. Work that does allocate, e.g. reading preset files, will run on a background thread of the plugin's own, as in AudioRef, and hand its results to the audio thread through lock-free queues.
 
 ## The signal
 
@@ -71,6 +73,17 @@ No parameter clicks when it jumps from one end of its range to the other (`tests
 The signal is f32, coefficients are computed in f64. Every delay line and every state of a recursive filter flushes values below 10⁻²⁰ (−400 dB) to 0 (`dsp::flush`): a decaying loop would otherwise reach the subnormal numbers within seconds, which slow most processors down many times, should the host not flush them itself. Input that is NaN or infinite becomes 0 before it reaches the reverb.
 
 The reverb tells the host how long its tail lasts after the input stopped, until it is 90 dB down: the pre-delay and its echoes, then 1.5 times the longest reverberation time, and a tenth of a second for the effects; while frozen, it asks to be kept running.
+
+## The window
+
+The window (`crates/cody-reverb/src/editor.rs`) is drawn with egui through nih-plug's adapter, from AudioRef's fork, with the workaround that gives it the keyboard focus while it edits text. It has three tabs and an about window:
+
+- **Main:** the reverb's main controls, the effects' switches and mixes, the effect order with buttons that move each place earlier or later, and the levels.
+- **Details:** every parameter of the reverb and the effects, by section.
+- **EQ:** the curve of each EQ, from `cody_reverb_core::eq::response_db`, and its parameters.
+- **About:** the version, the license, the larger libraries with their licenses, and the research the signal processing rests on (`cody_reverb_core::about`).
+
+Every control is a slider or switch of nih-plug: it tells the host where an automation gesture starts and ends, resets on a double click, and takes typed values in the system's language, through the core's parameter model. Its size is saved with the project (`editor-state`). The tabs and the about button have a fixed width, the same in both languages, so `utils/screenshots.sh` finds them.
 
 ## Parameters
 

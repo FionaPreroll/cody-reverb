@@ -104,6 +104,57 @@ impl Settings {
     }
 }
 
+/// The response in dB of an EQ with settings at a frequency, both in Hz, as the window draws it:
+/// that of its four filters, with the cuts fading out at the ends of their ranges, or 0 dB while
+/// it is off.
+#[must_use]
+pub fn response_db(settings: &Settings, frequency: f64, sample_rate: f64) -> f64 {
+    if !settings.on {
+        return 0.0;
+    }
+    let low_cut = f64::from(settings.low_cut);
+    let high_cut = f64::from(settings.high_cut);
+    let filters = [
+        (
+            Coefficients::design(Kind::HighPass, low_cut, sample_rate),
+            cut_share(low_cut, LOW_CUT_OFF, true),
+        ),
+        (
+            Coefficients::design(
+                Kind::LowShelf {
+                    gain_db: f64::from(settings.bass),
+                },
+                f64::from(settings.bass_frequency),
+                sample_rate,
+            ),
+            1.0,
+        ),
+        (
+            Coefficients::design(
+                Kind::HighShelf {
+                    gain_db: f64::from(settings.treble),
+                },
+                f64::from(settings.treble_frequency),
+                sample_rate,
+            ),
+            1.0,
+        ),
+        (
+            Coefficients::design(Kind::LowPass, high_cut, sample_rate),
+            cut_share(high_cut, HIGH_CUT_OFF, false),
+        ),
+    ];
+    filters
+        .iter()
+        .map(|(c, share)| {
+            // A cut fading out is its output blended with its input; at the frequencies where
+            // the window looks, the blend of the magnitudes is close to that of the signals.
+            let gain = 1.0 + share * (c.response(frequency, sample_rate) - 1.0);
+            20.0 * gain.max(1e-6).log10()
+        })
+        .sum()
+}
+
 /// The smoothed settings: frequencies as their logarithms, gains in dB.
 #[derive(Debug, Clone, Copy, PartialEq)]
 struct Controls {
@@ -388,6 +439,30 @@ mod tests {
         // Flat, even 15 Hz and 20 kHz pass unchanged.
         assert!((level(&mut eq, 15.0, 44_100.0) - 1.0).abs() < 0.01);
         assert!((level(&mut eq, 20_000.0, 44_100.0) - 1.0).abs() < 0.01);
+    }
+
+    #[test]
+    fn the_curve_shows_the_bands() {
+        use super::response_db;
+        let rate = 48_000.0;
+        let off = Settings {
+            on: false,
+            bass: 12.0,
+            ..flat()
+        };
+        assert!(response_db(&off, 100.0, rate).abs() < 1e-12);
+        assert!(response_db(&flat(), 100.0, rate).abs() < 1e-6);
+        let shaped = Settings {
+            bass: 12.0,
+            treble: -6.0,
+            low_cut: 30.0,
+            high_cut: 10_000.0,
+            ..flat()
+        };
+        assert!(response_db(&shaped, 120.0, rate) > 9.0);
+        assert!(response_db(&shaped, 12_000.0, rate) < -6.0);
+        // The low cut at 30 Hz takes 10 Hz down by 19 dB from the bass shelf's boost.
+        assert!(response_db(&shaped, 10.0, rate) < response_db(&shaped, 120.0, rate) - 15.0);
     }
 
     #[test]

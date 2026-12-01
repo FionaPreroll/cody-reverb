@@ -12,6 +12,7 @@
 #   coverage      : Measure the test coverage and fail below COVERAGE_MIN percent of lines or functions (needs cargo-llvm-cov).
 #   deny          : Check the dependencies' advisories, licenses and sources (needs cargo-deny).
 #   zizmor        : Audit the GitHub Actions workflows for security problems (needs zizmor).
+#   screenshots   : Take screenshots of the window, in English and German, to target/screenshots (Linux).
 #   clean         : Clean build artifacts using Cargo's built-in clean command.
 #   version       : Prepare a release: set VERSION in Cargo.toml, Cargo.lock and CHANGELOG.md.
 #
@@ -22,11 +23,14 @@
 #   make bundle
 #       Writes CodyReverb.vst3 and CodyReverb.clap to target/bundled.
 #
+#   make screenshots
+#       Writes en-main.png, de-main.png and the others to target/screenshots.
+#
 #   make version VERSION=0.1.0
 #       Prepares the release of version 0.1.0.
 #############################################
 
-.PHONY: all build bundle lint lint_fix check test coverage deny zizmor clean version
+.PHONY: all build bundle lint lint_fix check test coverage deny zizmor screenshots clean version
 
 # The share of lines, and of functions, that the tests must cover, in percent, see the target
 # coverage.
@@ -144,6 +148,13 @@ zizmor:
 # docs/DEVELOPMENT.md.
 version:
 	@./utils/set-version.sh "$(VERSION)"
+
+# Take screenshots of the window, without a DAW or a graphics card: the plugin runs as a
+# standalone program on Xvfb, see Screenshots in docs/DEVELOPMENT.md.
+# Install the tools with: utils/install-linux-deps.sh --screenshots
+# * (This target is called by CI as well.)
+screenshots:
+	@./utils/screenshots.sh
 
 # ------------------------------
 # Clean target.

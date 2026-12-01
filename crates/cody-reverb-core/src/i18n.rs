@@ -390,6 +390,143 @@ impl Slot {
     }
 }
 
+/// The texts of the window, apart from the names of the parameters and the places.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum Text {
+    /// The tab with the main controls.
+    Main,
+    /// The tab with all parameters of the reverb and the effects.
+    Details,
+    /// The tab with the EQs and their curves.
+    Eq,
+    /// The button that opens the about window.
+    About,
+    /// The section of the reverb.
+    Reverb,
+    /// The section of the modulation.
+    Modulation,
+    /// The section of the pre-delay and its echoes.
+    Echoes,
+    /// The section of the ducking.
+    Ducking,
+    /// The section of the effects.
+    Effects,
+    /// The section of the mix and the levels.
+    Levels,
+    /// The section of the order of the chain.
+    Order,
+    /// The tooltip of the button that moves a place of the chain earlier.
+    MoveEarlier,
+    /// The tooltip of the button that moves a place of the chain later.
+    MoveLater,
+    /// The title of the about window.
+    AboutTitle,
+    /// What the plugin is, in the about window.
+    Description,
+    /// The label of the version.
+    Version,
+    /// The license, in the about window.
+    License,
+    /// The link to the source code.
+    Repository,
+    /// The heading of the libraries the plugin is built with.
+    BuiltWith,
+    /// The heading of the research the signal processing rests on.
+    BasedOn,
+    /// The button that closes a window.
+    Close,
+}
+
+impl Text {
+    /// All texts.
+    pub const ALL: [Self; 21] = [
+        Self::Main,
+        Self::Details,
+        Self::Eq,
+        Self::About,
+        Self::Reverb,
+        Self::Modulation,
+        Self::Echoes,
+        Self::Ducking,
+        Self::Effects,
+        Self::Levels,
+        Self::Order,
+        Self::MoveEarlier,
+        Self::MoveLater,
+        Self::AboutTitle,
+        Self::Description,
+        Self::Version,
+        Self::License,
+        Self::Repository,
+        Self::BuiltWith,
+        Self::BasedOn,
+        Self::Close,
+    ];
+
+    /// The text in a language.
+    #[must_use]
+    pub fn get(self, lang: Lang) -> &'static str {
+        match lang {
+            Lang::En => self.en(),
+            Lang::De => self.de(),
+        }
+    }
+
+    fn en(self) -> &'static str {
+        match self {
+            Self::Main => "Main",
+            Self::Details => "Details",
+            Self::Eq => "EQ",
+            Self::About => "About",
+            Self::Reverb => "Reverb",
+            Self::Modulation => "Modulation",
+            Self::Echoes => "Pre-delay and echoes",
+            Self::Ducking => "Ducking",
+            Self::Effects => "Effects",
+            Self::Levels => "Mix and levels",
+            Self::Order => "Order",
+            Self::MoveEarlier => "Move earlier",
+            Self::MoveLater => "Move later",
+            Self::AboutTitle => "About Cody Reverb",
+            Self::Description => "An algorithmic stereo reverb with four effects and two EQs.",
+            Self::Version => "Version",
+            Self::License => "Free software under the GNU General Public License v3.0 only.",
+            Self::Repository => "Source code and issues",
+            Self::BuiltWith => "Built with",
+            Self::BasedOn => "Based on",
+            Self::Close => "Close",
+        }
+    }
+
+    fn de(self) -> &'static str {
+        match self {
+            Self::Main => "Übersicht",
+            Self::Details => "Details",
+            Self::Eq => "EQ",
+            Self::About => "Über",
+            Self::Reverb => "Hall",
+            Self::Modulation => "Modulation",
+            Self::Echoes => "Vorverzögerung und Echos",
+            Self::Ducking => "Ducking",
+            Self::Effects => "Effekte",
+            Self::Levels => "Mischung und Pegel",
+            Self::Order => "Reihenfolge",
+            Self::MoveEarlier => "Nach vorn",
+            Self::MoveLater => "Nach hinten",
+            Self::AboutTitle => "Über Cody Reverb",
+            Self::Description => "Ein algorithmischer Stereo-Hall mit vier Effekten und zwei EQs.",
+            Self::Version => "Version",
+            Self::License => {
+                "Freie Software unter der GNU General Public License, nur Version 3.0."
+            }
+            Self::Repository => "Quellcode und Fehlermeldungen",
+            Self::BuiltWith => "Gebaut mit",
+            Self::BasedOn => "Beruht auf",
+            Self::Close => "Schließen",
+        }
+    }
+}
+
 /// The two states of a switch, e.g. of the bypass, as hosts show them.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum Switch {
@@ -417,7 +554,7 @@ impl Switch {
 
 #[cfg(test)]
 mod tests {
-    use super::{Lang, Param, Slot, Switch};
+    use super::{Lang, Param, Slot, Switch, Text};
     use std::collections::HashSet;
 
     #[test]
@@ -443,6 +580,16 @@ mod tests {
         }
         assert_eq!(Param::Output.name(Lang::De), "Ausgang");
         assert_eq!(Param::Bypass.name(Lang::En), "Bypass");
+    }
+
+    #[test]
+    fn every_text_of_the_window_is_in_every_language() {
+        for lang in Lang::ALL {
+            for text in Text::ALL {
+                assert!(!text.get(lang).is_empty(), "{text:?} in {lang:?}");
+            }
+        }
+        assert_eq!(Text::Close.get(Lang::De), "Schließen");
     }
 
     #[test]

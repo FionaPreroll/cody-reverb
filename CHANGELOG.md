@@ -15,3 +15,4 @@ All changes users of Cody Reverb can notice are listed here. The format follows 
 - An effect order of your choice for the reverb and the four effects; a new order briefly fades to the signal without them, so it doesn't click.
 - An EQ before and one after the effects, each with a low cut, bass and treble shelves and a high cut, which sound the same at every sample rate.
 - Dry/wet and a wet level.
+- A window with three tabs, Main, Details and EQ with the EQs' curves, and an about window; in English and German, as the operating system.
