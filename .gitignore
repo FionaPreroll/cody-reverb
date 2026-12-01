@@ -2,5 +2,10 @@
 /target
 /screenshots/target
 
+## Fuzzing: the build, the inputs libFuzzer found and the ones that failed, see fuzz/README.md
+/fuzz/target
+/fuzz/corpus
+/fuzz/artifacts
+
 ## Release workflow, when run by hand: archives of the bundled plugins
 /dist

@@ -2,7 +2,7 @@
 
 Cody Reverb is an algorithmic stereo reverb as a VST3 and CLAP plugin for Windows, macOS and Linux, written in Rust: a feedback delay network with pre-delay and ducking, four effects in an order of your choice (degrade, flanger, chorus, distortion), and an EQ before and after. It is meant to sound the same at every sample rate and to need only a few percent of one CPU core.
 
-> **Early development.** So far Cody Reverb is the reverb, with its pre-delay, echoes and ducking, the four effects in an order of your choice and the two EQs, in a window of its own. Presets follow.
+> **Early development.** So far Cody Reverb is the reverb, with its pre-delay, echoes and ducking, the four effects in an order of your choice and the two EQs, in a window of its own, with presets and a randomizer.
 
 ## The window
 
@@ -29,6 +29,12 @@ xattr -dr com.apple.quarantine ~/Library/Audio/Plug-Ins/VST3/CodyReverb.vst3 ~/L
 ```
 
 Then let your DAW rescan its plugins again.
+
+## Presets
+
+The bar under the tabs holds the presets. Pick one of the twelve factory presets from the list, from a small room to an endless pad, or **Load…** a preset file and **Save…** the current settings as one. Preset files are JSON, so they can be read and shared; a file from a newer version of Cody Reverb is refused with a message rather than read wrongly.
+
+**Randomize** sets the parameters to random values within ranges that still sound like a reverb, and switches each effect and EQ on with a chance of a quarter. It leaves the levels, the bypass and the freeze alone, and every parameter whose box in front of its name is ticked: tick the box of a parameter to keep it. The ticked boxes are saved with the project.
 
 ## Parameters
 
