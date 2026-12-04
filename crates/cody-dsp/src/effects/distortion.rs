@@ -2,7 +2,7 @@
 //! with a highpass before it and a lowpass after it.
 //!
 //! - **Oversampling:** the signal goes up to four times the rate and back through two doublings by
-//!   the halfbands of [`crate::dsp::halfband`], so the harmonics above the Nyquist frequency are
+//!   the halfbands of [`crate::halfband`], so the harmonics above the Nyquist frequency are
 //!   filtered out instead of folding back.
 //! - **Antiderivative antialiasing** of the first order (Parker, Zavalishin and Le Bivic, DAFx
 //!   2016; Bilbao et al., IEEE SPL 2017): instead of the shape `f(x)`, the difference of its
@@ -18,13 +18,12 @@
 
 use super::flanger::smoother;
 use super::{Effect, Switch};
-use crate::dsp::filter::Pass;
-use crate::dsp::halfband::{Downsampler, INNER_COEFFICIENTS, INNER_TRANSITION, Upsampler};
-use crate::dsp::smooth::Smoother;
-use crate::dsp::{capacity, samples};
 use crate::eq::{HIGH_CUT_OFF, LOW_CUT_OFF, cut_share};
+use crate::filter::Pass;
 use crate::gain::{Ramp, db_to_gain};
-use crate::i18n::Param;
+use crate::halfband::{Downsampler, INNER_COEFFICIENTS, INNER_TRANSITION, Upsampler};
+use crate::smooth::Smoother;
+use crate::{capacity, samples};
 
 /// The settings of the distortion, in the units of its parameters.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -41,22 +40,6 @@ pub struct Settings {
     pub low_cut: f32,
     /// The lowpass after the shape, in Hz.
     pub high_cut: f32,
-}
-
-impl Settings {
-    /// The settings from the parameters' values, each clamped to its range.
-    #[must_use]
-    pub fn from_params(value: &dyn Fn(Param) -> f32) -> Self {
-        let get = |param: Param| param.spec().clamp(value(param));
-        Self {
-            on: get(Param::DistortionOn) >= 0.5,
-            mix: get(Param::DistortionMix),
-            drive: get(Param::DistortionDrive),
-            hardness: get(Param::DistortionHardness),
-            low_cut: get(Param::DistortionLowCut),
-            high_cut: get(Param::DistortionHighCut),
-        }
-    }
 }
 
 /// The shape: tanh, clipping, or a blend of both, by the hardness `h`.
@@ -191,7 +174,7 @@ pub struct Distortion {
     hardness: Smoother,
     mix: Smoother,
     /// The cutoffs as their logarithms, smoothed, and set on the filters every
-    /// [`crate::reverb::CONTROL_SECONDS`].
+    /// [`crate::CONTROL_SECONDS`].
     log_low_cut: Smoother,
     log_high_cut: Smoother,
     /// How much of the cuts' output is heard, ramped between the updates of the cutoffs.
@@ -206,8 +189,7 @@ impl Distortion {
     #[must_use]
     pub fn new(sample_rate: f32) -> Self {
         let rate = OVERSAMPLING * sample_rate;
-        let control_samples =
-            capacity(samples(crate::reverb::CONTROL_SECONDS, sample_rate).round());
+        let control_samples = capacity(samples(crate::CONTROL_SECONDS, sample_rate).round());
         #[expect(
             clippy::cast_precision_loss,
             reason = "a count of a few hundred samples"

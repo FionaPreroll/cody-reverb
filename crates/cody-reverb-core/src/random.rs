@@ -16,10 +16,10 @@
 
 use serde::{Deserialize, Serialize};
 
-use crate::dsp::lfo::Rng;
 use crate::i18n::Param;
 use crate::params::Scale;
 use crate::preset::{Preset, in_presets};
+use cody_dsp::lfo::Rng;
 
 /// The share of the effects and EQs that a randomizing switches on.
 pub const SWITCH_ON: f32 = 0.25;

@@ -29,20 +29,15 @@ pub mod predelay;
 
 use core::f32::consts::FRAC_PI_2;
 
-use crate::dsp::envelope::Envelope;
-use crate::dsp::smooth::{Glide, Smoother};
-use crate::dsp::{capacity, gain_to_db, samples};
-use crate::gain::db_to_gain;
 use crate::i18n::Param;
+use cody_dsp::envelope::Envelope;
+use cody_dsp::gain::db_to_gain;
+use cody_dsp::smooth::{Glide, Smoother};
+use cody_dsp::{CONTROL_SECONDS, SMOOTH_SECONDS, capacity, gain_to_db, samples};
 use diffuser::Diffuser;
 use fdn::{Decay, Fdn, MAX_SIZE};
 use predelay::PreDelay;
 
-/// How often the decay, the diffusion, the modulation and the ducking are updated, in seconds:
-/// 24 samples at 48 kHz.
-pub const CONTROL_SECONDS: f32 = 0.000_5;
-/// The time constant of the smoothed settings, in seconds.
-pub const SMOOTH_SECONDS: f32 = 0.05;
 /// The time constant of each of the two smoothers of the size in series, in seconds: longer, as a
 /// change of the size bends the pitch while the lines grow or shrink. Two in series start the
 /// change without a kink, so even a jump over the whole range glides instead of clicking.

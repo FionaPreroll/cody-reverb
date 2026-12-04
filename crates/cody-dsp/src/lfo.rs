@@ -2,7 +2,7 @@
 //! line, so the lines drift independently, and a sine LFO for slow rotations.
 //!
 //! ```
-//! use cody_reverb_core::dsp::lfo::RandomLfo;
+//! use cody_dsp::lfo::RandomLfo;
 //!
 //! let mut lfo = RandomLfo::new(7);
 //! lfo.set_rate(2.0, 48_000.0);

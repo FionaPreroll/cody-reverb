@@ -2,7 +2,7 @@
 //! that the host changes in steps.
 //!
 //! ```
-//! use cody_reverb_core::dsp::smooth::Smoother;
+//! use cody_dsp::smooth::Smoother;
 //!
 //! let mut size = Smoother::new(0.0);
 //! size.set_time(0.1, 1_000.0); // reaches 63 % of a change in 0.1 s at 1000 updates per second

@@ -16,7 +16,8 @@
 use std::fmt::Write as _;
 
 use anyhow::{Context, bail};
-use cody_reverb_core::analysis::{OCTAVES, decay_by_band, energy_db, impulse_response};
+use cody_dsp::analysis::{OCTAVES, decay_by_band, energy_db};
+use cody_reverb_core::analysis::impulse_response;
 use cody_reverb_core::engine::Engine;
 use cody_reverb_core::i18n::Param;
 use cody_reverb_core::reverb::Settings;

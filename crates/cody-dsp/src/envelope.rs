@@ -1,7 +1,7 @@
 //! A peak envelope follower with separate attack and release, e.g. for the ducking of the reverb.
 //!
 //! ```
-//! use cody_reverb_core::dsp::envelope::Envelope;
+//! use cody_dsp::envelope::Envelope;
 //!
 //! let mut envelope = Envelope::new();
 //! envelope.set_times(0.005, 0.2, 48_000.0);

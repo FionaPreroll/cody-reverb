@@ -9,7 +9,7 @@
 //! sample rate, with zero latency.
 //!
 //! ```
-//! use cody_reverb_core::dsp::biquad::{Coefficients, Kind};
+//! use cody_dsp::biquad::{Coefficients, Kind};
 //!
 //! let shelf = Coefficients::design(Kind::HighShelf { gain_db: 6.0 }, 10_000.0, 44_100.0);
 //! // Halfway in dB at the shelf's frequency, as the analog shelf.

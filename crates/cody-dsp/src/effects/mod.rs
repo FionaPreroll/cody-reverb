@@ -1,6 +1,6 @@
-//! The four effects of the chain: degrade, flanger, chorus and distortion. Each has its own mix and
-//! its own switch, which fades over [`FADE_SECONDS`]; once faded out, an effect passes the signal
-//! through untouched, costs nothing, and starts empty when switched on again.
+//! The effects: degrade, flanger, chorus and distortion. Each has its own mix and its own switch,
+//! which fades over [`FADE_SECONDS`]; once faded out, an effect passes the signal through untouched,
+//! costs nothing, and starts empty when switched on again.
 
 pub mod chorus;
 pub mod degrade;

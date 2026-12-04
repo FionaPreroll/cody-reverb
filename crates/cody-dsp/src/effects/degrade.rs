@@ -7,8 +7,7 @@
 //! 192 kHz than at 44.1 kHz, the one part of the plugin that does.
 
 use super::{Effect, Switch};
-use crate::dsp::smooth::Smoother;
-use crate::i18n::Param;
+use crate::smooth::Smoother;
 
 /// The settings of the degrade, in the units of its parameters.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -21,20 +20,6 @@ pub struct Settings {
     pub rate: f32,
     /// The bits it rounds the signal to, from 2 to 24.
     pub bits: f32,
-}
-
-impl Settings {
-    /// The settings from the parameters' values, each clamped to its range.
-    #[must_use]
-    pub fn from_params(value: &dyn Fn(Param) -> f32) -> Self {
-        let get = |param: Param| param.spec().clamp(value(param));
-        Self {
-            on: get(Param::DegradeOn) >= 0.5,
-            mix: get(Param::DegradeMix),
-            rate: get(Param::DegradeRate),
-            bits: get(Param::DegradeBits),
-        }
-    }
 }
 
 /// The degrade.
@@ -56,7 +41,7 @@ impl Degrade {
     #[must_use]
     pub fn new(sample_rate: f32) -> Self {
         let mut mix = Smoother::new(1.0);
-        mix.set_time(crate::reverb::SMOOTH_SECONDS, sample_rate);
+        mix.set_time(crate::SMOOTH_SECONDS, sample_rate);
         Self {
             sample_rate,
             switch: Switch::new(sample_rate),

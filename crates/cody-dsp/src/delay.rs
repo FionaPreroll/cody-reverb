@@ -3,7 +3,7 @@
 //! feedback loop; or through an allpass, which keeps every frequency, for delays that stay.
 //!
 //! ```
-//! use cody_reverb_core::dsp::delay::DelayLine;
+//! use cody_dsp::delay::DelayLine;
 //!
 //! let mut line = DelayLine::new(8);
 //! for x in [1.0, 2.0, 3.0, 4.0] {
@@ -246,7 +246,7 @@ impl DelayLine {
 /// transient.
 ///
 /// ```
-/// use cody_reverb_core::dsp::delay::{AllpassReader, DelayLine};
+/// use cody_dsp::delay::{AllpassReader, DelayLine};
 ///
 /// let mut line = DelayLine::new(16);
 /// let mut reader = AllpassReader::default();

@@ -2,9 +2,9 @@
 //! each transient into a dense cloud of echoes before it enters the feedback delay network. Their
 //! gain, set by the diffusion, decides how fast the echo density grows.
 
-use crate::dsp::delay::{AllpassReader, DelayLine};
-use crate::dsp::{capacity, samples};
-use crate::gain::Ramp;
+use cody_dsp::delay::{AllpassReader, DelayLine};
+use cody_dsp::gain::Ramp;
+use cody_dsp::{capacity, samples};
 
 /// The lengths of the allpasses at size 1, in seconds, for the left and the right channel: no two
 /// in a simple ratio, so their echoes don't line up.

@@ -3,12 +3,11 @@
 //! right channel's sweep is a quarter of a period ahead of the left's, which spreads it in stereo.
 
 use super::{Effect, Switch};
-use crate::dsp::delay::DelayLine;
-use crate::dsp::lfo::SineLfo;
-use crate::dsp::smooth::{Glide, Smoother};
-use crate::dsp::{capacity, samples};
-use crate::i18n::Param;
-use crate::reverb::SMOOTH_SECONDS;
+use crate::SMOOTH_SECONDS;
+use crate::delay::DelayLine;
+use crate::lfo::SineLfo;
+use crate::smooth::{Glide, Smoother};
+use crate::{capacity, samples};
 
 /// The shortest delay, in seconds.
 pub const MIN_DELAY: f32 = 0.000_3;
@@ -30,21 +29,6 @@ pub struct Settings {
     pub depth: f32,
     /// How much of the delayed signal feeds back, from −0.95 to 0.95; negative values invert it.
     pub feedback: f32,
-}
-
-impl Settings {
-    /// The settings from the parameters' values, each clamped to its range.
-    #[must_use]
-    pub fn from_params(value: &dyn Fn(Param) -> f32) -> Self {
-        let get = |param: Param| param.spec().clamp(value(param));
-        Self {
-            on: get(Param::FlangerOn) >= 0.5,
-            mix: get(Param::FlangerMix),
-            rate: get(Param::FlangerRate),
-            depth: get(Param::FlangerDepth),
-            feedback: get(Param::FlangerFeedback),
-        }
-    }
 }
 
 /// The flanger.

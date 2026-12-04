@@ -5,11 +5,10 @@
 
 use super::flanger::{glide, smoother};
 use super::{Effect, Switch};
-use crate::dsp::delay::DelayLine;
-use crate::dsp::lfo::SineLfo;
-use crate::dsp::smooth::{Glide, Smoother};
-use crate::dsp::{capacity, samples};
-use crate::i18n::Param;
+use crate::delay::DelayLine;
+use crate::lfo::SineLfo;
+use crate::smooth::{Glide, Smoother};
+use crate::{capacity, samples};
 
 /// The number of voices per channel.
 pub const VOICES: usize = 3;
@@ -31,20 +30,6 @@ pub struct Settings {
     pub rate: f32,
     /// How far the voices' delays move, in ms.
     pub depth: f32,
-}
-
-impl Settings {
-    /// The settings from the parameters' values, each clamped to its range.
-    #[must_use]
-    pub fn from_params(value: &dyn Fn(Param) -> f32) -> Self {
-        let get = |param: Param| param.spec().clamp(value(param));
-        Self {
-            on: get(Param::ChorusOn) >= 0.5,
-            mix: get(Param::ChorusMix),
-            rate: get(Param::ChorusRate),
-            depth: get(Param::ChorusDepth),
-        }
-    }
 }
 
 /// One voice: its delay at rest and its sine.
