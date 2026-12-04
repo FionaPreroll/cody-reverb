@@ -3,6 +3,7 @@
 #   APIs, GUI or I/O
 # - crates/cody-model: languages, parameter specs, presets and the randomizer, which the plugins
 #   of the suite share, without plugin APIs, GUI or I/O
+# - crates/cody-gui: the parts of the window that the plugins of the suite share, with egui
 # - crates/cody-reverb-core: the plugin's logic, its signal processing and its texts, without
 #   plugin APIs, GUI or I/O
 # - crates/cody-reverb: the plugin, which connects that logic to the hosts through nih-plug
@@ -23,6 +24,7 @@ publish = false
 
 [workspace.dependencies]
 cody-dsp = { path = "crates/cody-dsp" }
+cody-gui = { path = "crates/cody-gui" }
 cody-model = { path = "crates/cody-model" }
 cody-reverb-core = { path = "crates/cody-reverb-core" }
 # nih-plug isn't on crates.io: the fork of AudioRef, pinned to a commit of its branch `main`, the
@@ -40,7 +42,8 @@ serde_json = "1.0.154"
 # The system's dialog that picks a preset file, as in AudioRef; through the desktop portal on
 # Linux, so the plugin links no GTK.
 rfd = { version = "0.18.0", default-features = false, features = ["xdg-portal"] }
-# Queues the dialog on macOS's main thread, outside the window's frame, see src/browse.rs.
+# Queues the dialog on macOS's main thread, outside the window's frame, see
+# crates/cody-gui/src/browse.rs.
 dispatch2 = { version = "0.3.1", default-features = false, features = ["std"] }
 # Only for xtask: its errors, as those of nih_plug_xtask, and WAV files of the rendered sound.
 anyhow = "1.0.105"

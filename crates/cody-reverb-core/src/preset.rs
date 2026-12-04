@@ -28,24 +28,13 @@
 
 pub use cody_model::preset::{EXTENSION, MAX_BYTES, MAX_NAME, PresetError};
 
-use crate::i18n::{Message, Param};
+use crate::i18n::Param;
 use crate::model::MODEL;
 
 /// What the field `format` of a preset file says.
 pub const FORMAT: &str = "cody-reverb-preset";
 /// The version of the format this version of the plugin writes.
 pub const VERSION: u32 = 1;
-
-/// What the window says of an error.
-#[must_use]
-pub fn message(error: PresetError) -> Message {
-    match error {
-        PresetError::TooLarge => Message::TooLarge,
-        PresetError::Invalid => Message::Invalid,
-        PresetError::NotAPreset => Message::NotAPreset,
-        PresetError::Newer(_) => Message::Newer,
-    }
-}
 
 /// Whether a parameter belongs in a preset: all but the bypass, which is the host's.
 #[must_use]
@@ -69,6 +58,12 @@ impl Preset {
     /// A preset of Cody Reverb from one of the shared code.
     pub(crate) fn from_shared(preset: cody_model::preset::Preset) -> Self {
         Self(preset)
+    }
+
+    /// The preset as the shared code knows it, by the parameters' indices.
+    #[must_use]
+    pub fn into_shared(self) -> cody_model::preset::Preset {
+        self.0
     }
 
     /// The preset's name.
@@ -108,8 +103,8 @@ impl Preset {
 
 #[cfg(test)]
 mod tests {
-    use super::{FORMAT, MAX_BYTES, MAX_NAME, Preset, PresetError, VERSION, in_presets, message};
-    use crate::i18n::{Message, Param};
+    use super::{FORMAT, MAX_BYTES, MAX_NAME, Preset, PresetError, VERSION, in_presets};
+    use crate::i18n::Param;
 
     fn changed() -> Preset {
         Preset::capture("My hall", &|param| match param {
@@ -158,14 +153,6 @@ mod tests {
             "a".repeat(MAX_BYTES)
         );
         assert_eq!(Preset::from_json(&large), Err(PresetError::TooLarge));
-        for (error, text) in [
-            (PresetError::TooLarge, Message::TooLarge),
-            (PresetError::Invalid, Message::Invalid),
-            (PresetError::NotAPreset, Message::NotAPreset),
-            (PresetError::Newer(3), Message::Newer),
-        ] {
-            assert_eq!(message(error), text);
-        }
     }
 
     #[test]

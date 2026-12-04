@@ -16,6 +16,7 @@ use std::collections::BTreeMap;
 
 use serde::{Deserialize, Serialize};
 
+use crate::i18n::Message;
 use crate::model::Model;
 
 /// The largest preset file read, in bytes: a preset with every parameter of Cody Reverb takes
@@ -38,6 +39,19 @@ pub enum PresetError {
     /// A preset of a version of the format that this version of the plugin doesn't know, made by
     /// a newer one.
     Newer(u32),
+}
+
+impl PresetError {
+    /// What the window says of the error.
+    #[must_use]
+    pub const fn message(self) -> Message {
+        match self {
+            Self::TooLarge => Message::TooLarge,
+            Self::Invalid => Message::Invalid,
+            Self::NotAPreset => Message::NotAPreset,
+            Self::Newer(_) => Message::Newer,
+        }
+    }
 }
 
 impl core::fmt::Display for PresetError {
@@ -163,6 +177,7 @@ impl Preset {
 #[cfg(test)]
 mod tests {
     use super::{MAX_BYTES, MAX_NAME, Preset, PresetError};
+    use crate::i18n::Message;
     use crate::model::tests::{BYPASS, LEVEL, MODEL, ON, SHAPE_INDEX, TIME};
 
     fn changed() -> Preset {
@@ -224,6 +239,14 @@ mod tests {
         );
         assert_eq!(Preset::from_json(MODEL, &large), Err(PresetError::TooLarge));
         assert_eq!(PresetError::Newer(2).to_string(), "Newer(2)");
+        for (error, message) in [
+            (PresetError::TooLarge, Message::TooLarge),
+            (PresetError::Invalid, Message::Invalid),
+            (PresetError::NotAPreset, Message::NotAPreset),
+            (PresetError::Newer(3), Message::Newer),
+        ] {
+            assert_eq!(error.message(), message);
+        }
     }
 
     #[test]

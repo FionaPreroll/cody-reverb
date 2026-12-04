@@ -513,6 +513,18 @@ name = "cody-dsp"
 version = "0.1.0"
 
 [[package]]
+name = "cody-gui"
+version = "0.1.0"
+dependencies = [
+ "cody-dsp",
+ "cody-model",
+ "dispatch2",
+ "nih_plug",
+ "nih_plug_egui",
+ "rfd",
+]
+
+[[package]]
 name = "cody-model"
 version = "0.1.0"
 dependencies = [
@@ -525,11 +537,11 @@ dependencies = [
 name = "cody-reverb"
 version = "0.1.0"
 dependencies = [
+ "cody-gui",
+ "cody-model",
  "cody-reverb-core",
- "dispatch2",
  "nih_plug",
  "nih_plug_egui",
- "rfd",
  "sys-locale",
 ]
 

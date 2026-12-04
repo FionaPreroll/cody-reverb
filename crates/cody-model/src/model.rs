@@ -1,5 +1,6 @@
-//! What the shared presets and the randomizer need to know of a plugin: its parameters, by their
-//! index in a fixed order, the format of its preset files, and what its randomizer draws.
+//! What the shared code needs to know of a plugin: its name, its parameters, by their index in a
+//! fixed order, the format of its preset files, its factory presets, and what its randomizer
+//! draws.
 //!
 //! Each plugin's core implements [`Model`] once, for its own parameters, and hands it to the
 //! shared code as a trait object, so the code is the same for every plugin and its tests reach all
@@ -7,10 +8,15 @@
 
 use std::collections::BTreeMap;
 
+use crate::i18n::Lang;
+use crate::preset::Preset;
 use crate::spec::Spec;
 
 /// A plugin's parameters and presets, as the shared code sees them.
 pub trait Model: Sync {
+    /// The plugin's name, as texts name it, e.g. "Cody Reverb".
+    fn name(&self) -> &'static str;
+
     /// The number of parameters, at the indices from 0 to one below it.
     fn count(&self) -> usize;
 
@@ -32,6 +38,9 @@ pub trait Model: Sync {
     /// changed. Called for every file that is read, also of the current version, for which there
     /// is nothing to do; never for a version of 0 or a newer one, which are refused before.
     fn migrate(&self, version: u32, values: &mut BTreeMap<String, f32>);
+
+    /// The factory presets, with their names in a language, in the order of their list.
+    fn factory(&self, lang: Lang) -> Vec<Preset>;
 
     /// The range, in its units, that the randomizer draws the parameter at an index from, or
     /// None if it never randomizes it, e.g. a level. A switch with a range is switched on with
@@ -56,6 +65,8 @@ pub(crate) mod tests {
     use std::collections::BTreeMap;
 
     use super::{Model, id_of, index_of};
+    use crate::i18n::Lang;
+    use crate::preset::Preset;
     use crate::spec::tests::SHAPE;
     use crate::spec::{Scale, Spec, Unit};
 
@@ -83,6 +94,10 @@ pub(crate) mod tests {
     pub(crate) const SHAPE_INDEX: usize = 4;
 
     impl Model for TestModel {
+        fn name(&self) -> &'static str {
+            "Test Plugin"
+        }
+
         fn count(&self) -> usize {
             SPECS.len()
         }
@@ -111,6 +126,16 @@ pub(crate) mod tests {
             }
         }
 
+        fn factory(&self, lang: Lang) -> Vec<Preset> {
+            let name = match lang {
+                Lang::En => "Default",
+                Lang::De => "Standard",
+            };
+            vec![Preset::capture(MODEL, name, &|index| {
+                self.spec(index).map_or(0.0, |spec| spec.default)
+            })]
+        }
+
         fn random_range(&self, index: usize) -> Option<(f32, f32)> {
             match index {
                 TIME => Some((0.3, 8.0)),
@@ -127,5 +152,13 @@ pub(crate) mod tests {
         assert_eq!(index_of(MODEL, "no such parameter"), None);
         assert_eq!(id_of(MODEL, LEVEL), Some("level"));
         assert_eq!(id_of(MODEL, 99), None);
+        assert_eq!(MODEL.name(), "Test Plugin");
+        let factory = MODEL.factory(Lang::De);
+        assert_eq!(factory.len(), 1);
+        assert!(factory.iter().all(|preset| preset.name() == "Standard"));
+        assert_eq!(
+            MODEL.factory(Lang::En).first().map(Preset::name),
+            Some("Default")
+        );
     }
 }

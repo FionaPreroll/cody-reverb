@@ -14,7 +14,7 @@ root=$(cd "$(dirname "$0")/.." && pwd)
 out=$(realpath -m "${1:-$root/target/screenshots}")
 
 # Where the tabs and the about button are, in the window's logical pixels, for xdotool. They
-# follow the header in crates/cody-reverb/src/editor.rs, whose tabs have a fixed width: move them
+# follow the header in crates/cody-gui/src/window.rs, whose tabs have a fixed width: move them
 # when it changes, the pictures show where the clicks went.
 DETAILS_TAB=(287 18)
 EQ_TAB=(391 18)

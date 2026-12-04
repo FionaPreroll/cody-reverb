@@ -13,15 +13,12 @@ publish.workspace = true
 crate-type = ["cdylib", "lib"]
 
 [dependencies]
+cody-gui.workspace = true
+cody-model.workspace = true
 cody-reverb-core.workspace = true
 nih_plug.workspace = true
 nih_plug_egui.workspace = true
-rfd.workspace = true
 sys-locale.workspace = true
-
-# Queues the file dialog on the main thread, outside the frame, see src/browse.rs.
-[target.'cfg(target_os = "macos")'.dependencies]
-dispatch2.workspace = true
 
 [lints]
 workspace = true
