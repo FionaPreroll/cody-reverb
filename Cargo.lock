@@ -344,10 +344,23 @@ name = "cody-dsp"
 version = "0.1.0"
 
 [[package]]
+name = "cody-glue"
+version = "0.1.0"
+dependencies = [
+ "cody-model",
+ "nih_plug",
+ "nih_plug_egui",
+ "serde",
+ "serde_json",
+ "sys-locale",
+]
+
+[[package]]
 name = "cody-gui"
 version = "0.1.0"
 dependencies = [
  "cody-dsp",
+ "cody-glue",
  "cody-model",
  "dispatch2",
  "nih_plug",
@@ -368,12 +381,11 @@ dependencies = [
 name = "cody-reverb"
 version = "0.1.0"
 dependencies = [
+ "cody-glue",
  "cody-gui",
- "cody-model",
  "cody-reverb-core",
  "nih_plug",
  "nih_plug_egui",
- "sys-locale",
 ]
 
 [[package]]

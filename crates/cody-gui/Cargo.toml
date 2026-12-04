@@ -8,9 +8,10 @@ repository.workspace = true
 publish.workspace = true
 
 # Of the workspace only the shared crates, never a plugin's core: each plugin hands its parameters
-# over through the trait Host, see src/lib.rs. make lint checks it.
+# over through the trait Host of cody-glue, see src/lib.rs. make lint checks it.
 [dependencies]
 cody-dsp.workspace = true
+cody-glue.workspace = true
 cody-model.workspace = true
 nih_plug.workspace = true
 nih_plug_egui.workspace = true

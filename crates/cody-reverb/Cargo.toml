@@ -13,12 +13,11 @@ publish.workspace = true
 crate-type = ["cdylib", "lib"]
 
 [dependencies]
+cody-glue.workspace = true
 cody-gui.workspace = true
-cody-model.workspace = true
 cody-reverb-core.workspace = true
 nih_plug.workspace = true
 nih_plug_egui.workspace = true
-sys-locale.workspace = true
 
 [lints]
 workspace = true

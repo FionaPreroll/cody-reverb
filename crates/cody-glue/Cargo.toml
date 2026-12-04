@@ -1,0 +1,23 @@
+[package]
+name = "cody-glue"
+description = "The translation between nih-plug and the model of a plugin of the Cody suite: its host parameters, made by a macro from its parameter table, and the language of the system."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+# Of the workspace only the shared crates, never a plugin's core: each plugin hands its parameter
+# table to the macro params!, see src/lib.rs. make lint checks it.
+[dependencies]
+cody-model.workspace = true
+nih_plug.workspace = true
+nih_plug_egui.workspace = true
+sys-locale.workspace = true
+
+[dev-dependencies]
+serde.workspace = true
+serde_json.workspace = true
+
+[lints]
+workspace = true
