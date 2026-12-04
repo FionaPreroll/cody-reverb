@@ -22,12 +22,13 @@
 //! ```
 
 use crate::chain::{self, Chain};
-use crate::dsp::smooth::Smoother;
 use crate::effects::Effect;
 use crate::eq::{self, Eq, Place};
-use crate::gain::{Ramp, db_to_gain, ramp_samples};
 use crate::i18n::Param;
-use crate::reverb::{SMOOTH_SECONDS, Settings};
+use crate::reverb::Settings;
+use cody_dsp::SMOOTH_SECONDS;
+use cody_dsp::gain::{Ramp, db_to_gain, ramp_samples};
+use cody_dsp::smooth::Smoother;
 
 /// The plugin's processing.
 #[derive(Debug, Clone, PartialEq)]
@@ -81,10 +82,8 @@ impl Engine {
         self.wet_gain.set_target(db_to_gain(get(Param::WetGain)));
         self.set_reverb(&Settings::from_params(value));
         self.chain.set(&chain::Settings::from_params(value));
-        self.pre_eq
-            .set(&eq::Settings::from_params(Place::Pre, value));
-        self.post_eq
-            .set(&eq::Settings::from_params(Place::Post, value));
+        self.pre_eq.set(&eq::settings(Place::Pre, value));
+        self.post_eq.set(&eq::settings(Place::Post, value));
     }
 
     /// Sets the reverb's settings, which it moves to smoothly.

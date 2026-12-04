@@ -10,7 +10,7 @@
 //! have no latency to report, but the phase of an IIR filter.
 //!
 //! ```
-//! use cody_reverb_core::dsp::halfband::{Downsampler, Upsampler};
+//! use cody_dsp::halfband::{Downsampler, Upsampler};
 //!
 //! let (mut up, mut down) = (Upsampler::new(), Downsampler::new());
 //! let mut y = 0.0;

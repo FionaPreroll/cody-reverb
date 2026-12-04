@@ -6,11 +6,12 @@ How Cody Reverb is built inside: its crates, its threads, the path of the signal
 
 | Crate | Holds | Depends on |
 |---|---|---|
-| `crates/cody-reverb-core` | The logic as plain Rust: the building blocks of the signal processing (`dsp`), the reverb (`reverb`), the effects (`effects`), the EQs (`eq`), the chain with its order (`chain`), the processing of the plugin (`engine`), the output level and its fades (`gain`), the parameter model (`params`), the texts (`i18n`), what the about window lists (`about`), the presets (`preset`, `factory`), the randomizer and its locks (`random`), the entry points of the fuzz targets (`fuzz`) and the measurements of the sound (`analysis`). | serde and serde_json, for the presets and the locks; no crate with plugin APIs, GUI or I/O, `make lint` checks it |
-| `crates/cody-reverb` | The plugin: nih-plug, the host parameters built from the parameter model, the language of the system, the window (`editor`, `theme`), and the dialog for preset files (`browse`). | `cody-reverb-core`, nih-plug, nih_plug_egui, rfd, sys-locale; dispatch2 on macOS |
-| `xtask` | The bundler, `cargo xtask bundle cody-reverb --release`, and the offline rendering, measuring and benchmarking of the sound, `cargo xtask render`, `measure` and `bench`, see [DEVELOPMENT.md](DEVELOPMENT.md#rendering-and-measuring). | nih-plug's xtask, `cody-reverb-core`, hound, anyhow |
+| `crates/cody-dsp` | The signal processing that the plugins of the suite share, as plain Rust: the building blocks (`delay`, `filter`, `biquad`, `halfband`, `hadamard`, `lfo`, `smooth`, `envelope`), levels and ramps (`gain`), the four effects with their switch (`effects`), the EQ (`eq`) and the measurements of the sound (`analysis`). It knows no parameters: each block takes settings in seconds, Hz and dB. | nothing |
+| `crates/cody-reverb-core` | The logic as plain Rust: the reverb (`reverb`), the settings of the effects and the EQs from the parameters (`effects`, `eq`), the chain with its order (`chain`), the processing of the plugin (`engine`), the parameter model (`params`), the texts (`i18n`), what the about window lists (`about`), the presets (`preset`, `factory`), the randomizer and its locks (`random`), the entry points of the fuzz targets (`fuzz`) and the reverb's impulse response (`analysis`). | `cody-dsp`; serde and serde_json, for the presets and the locks; no crate with plugin APIs, GUI or I/O, `make lint` checks it |
+| `crates/cody-reverb` | The plugin: nih-plug, the host parameters built from the parameter model, the language of the system, the window (`editor`, `theme`), and the dialog for preset files (`browse`). | `cody-reverb-core`, `cody-dsp`, nih-plug, nih_plug_egui, rfd, sys-locale; dispatch2 on macOS |
+| `xtask` | The bundler, `cargo xtask bundle cody-reverb --release`, and the offline rendering, measuring and benchmarking of the sound, `cargo xtask render`, `measure` and `bench`, see [DEVELOPMENT.md](DEVELOPMENT.md#rendering-and-measuring). | nih-plug's xtask, `cody-reverb-core`, `cody-dsp`, hound, anyhow |
 
-The core can be tested without a host, to 100 % of its lines and functions. The plugin crate only translates between nih-plug and the core.
+`cody-dsp` and the core can be tested without a host, to 100 % of their lines and functions. The plugin crate only translates between nih-plug and the core. Further plugins of the suite get a core and a plugin crate of their own and share `cody-dsp`; a core depends, of the workspace's crates, only on the shared ones, never on another plugin's core.
 
 `fuzz/` is a workspace of its own with the fuzz targets, see [fuzz/README.md](../fuzz/README.md). `screenshots/` is one too: the plugin as a standalone program, with nih-plug's host for standalone plugins, so CI can take pictures of the window without a DAW, see [DEVELOPMENT.md](DEVELOPMENT.md#screenshots).
 
@@ -45,7 +46,7 @@ in ─┬─ pre-delay ─┬─ diffuser ─ (freeze) ─ network ─┬─ + �
 4. **Echo mix, width:** the pre-delay's output, with its echoes, can be added to the reverb; the width scales the side signal of the result, from 0 (mono) to 2.
 5. **Ducking:** a peak detector on the input with an attack of 5 ms and the release set, a threshold, a ratio of 2:1 with a soft knee of 6 dB, and the most it may lower the reverb. It acts on the wet signal only.
 6. **Mix:** dry and wet at equal power, `cos` and `sin` of the mix times 90°.
-7. **Output level and bypass** (`gain`): the level from −24 to +12 dB, and the bypass to the unprocessed input, each faded over 20 ms.
+7. **Output level and bypass** (`engine`, with `cody_dsp::gain`): the level from −24 to +12 dB, and the bypass to the unprocessed input, each faded over 20 ms.
 
 ### Effects, EQs and the chain
 
@@ -64,13 +65,13 @@ Every length, time and rate is set in seconds or Hz and converted with the sampl
 
 No parameter clicks when it jumps from one end of its range to the other (`tests/clicks.rs`):
 
-- The mix, the width, the echo mix, the size and the input of the network are smoothed sample by sample, the size by two smoothers in series (`dsp::smooth::Glide`), so its change, which bends the pitch while the lines grow or shrink, starts without a kink; so are the depths of the flanger and the chorus.
+- The mix, the width, the echo mix, the size and the input of the network are smoothed sample by sample, the size by two smoothers in series (`cody_dsp::smooth::Glide`), so its change, which bends the pitch while the lines grow or shrink, starts without a kink; so are the depths of the flanger and the chorus.
 - The decay, the diffusion, the modulation depth, the echo feedback, the ducking, the EQs and the distortion's filters are smoothed and updated every 0.5 ms. Between two updates, the gains and the coefficients of the lines, the diffusion, the depth and the EQs move linearly, sample by sample, as steps would sound like a zipper. Times and frequencies are smoothed as their logarithms, so they move in even ratios.
 - Once the smoothers have settled, the updates leave the network alone.
 
 ### Numbers
 
-The signal is f32, coefficients are computed in f64. Every delay line and every state of a recursive filter flushes values below 10⁻²⁰ (−400 dB) to 0 (`dsp::flush`): a decaying loop would otherwise reach the subnormal numbers within seconds, which slow most processors down many times, should the host not flush them itself. Input that is NaN or infinite becomes 0 before it reaches the reverb.
+The signal is f32, coefficients are computed in f64. Every delay line and every state of a recursive filter flushes values below 10⁻²⁰ (−400 dB) to 0 (`cody_dsp::flush`): a decaying loop would otherwise reach the subnormal numbers within seconds, which slow most processors down many times, should the host not flush them itself. Input that is NaN or infinite becomes 0 before it reaches the reverb.
 
 The reverb tells the host how long its tail lasts after the input stopped, until it is 90 dB down: the pre-delay and its echoes, then 1.5 times the longest reverberation time, and a tenth of a second for the effects; while frozen, it asks to be kept running.
 

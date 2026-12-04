@@ -1,18 +1,31 @@
-//! The building blocks of the signal processing: delay lines, filters, the Hadamard matrix, LFOs,
-//! smoothers and the envelope detector.
+//! The signal processing that the plugins of the suite share, as plain Rust: delay lines, filters,
+//! the Hadamard matrix, LFOs, smoothers, the envelope detector, the halfbands of oversampling,
+//! levels and ramps, the effects and the EQ, and the measurements of the sound that the tests use.
 //!
 //! Every length, time and rate is given in seconds or Hz and converted to samples with the sample
 //! rate, so the blocks behave the same at every sample rate. None of them allocates after it was
-//! made, so the audio thread can use them.
+//! made, so the audio thread can use them. The crate knows nothing of plugins, parameters, GUIs or
+//! files, and depends on no other crate: the plugins' cores bind their parameters to the settings
+//! of its blocks.
 
+pub mod analysis;
 pub mod biquad;
 pub mod delay;
+pub mod effects;
 pub mod envelope;
+pub mod eq;
 pub mod filter;
+pub mod gain;
 pub mod hadamard;
 pub mod halfband;
 pub mod lfo;
 pub mod smooth;
+
+/// How often settings that move smoothly are updated where that costs too much for every sample,
+/// e.g. the design of filters, in seconds: 24 samples at 48 kHz. In between, they ramp.
+pub const CONTROL_SECONDS: f32 = 0.000_5;
+/// The time constant of smoothed settings, in seconds.
+pub const SMOOTH_SECONDS: f32 = 0.05;
 
 /// The smallest magnitude [`flush`] keeps: 10⁻²⁰, 400 dB below full scale.
 pub const FLUSH_BELOW: f32 = 1e-20;

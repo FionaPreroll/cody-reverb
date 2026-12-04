@@ -15,12 +15,12 @@
 //! - The output is scaled with the square root of the size: in a larger room the echoes are
 //!   sparser, which would make the reverb quieter.
 
-use crate::dsp::delay::{DelayLine, SincTable};
-use crate::dsp::filter::{DcBlocker, Shelf, prewarp};
-use crate::dsp::hadamard::{hadamard, rotate_pairs};
-use crate::dsp::lfo::{RandomLfo, SineLfo};
-use crate::dsp::{capacity, samples};
-use crate::gain::{Ramp, db_to_gain};
+use cody_dsp::delay::{DelayLine, SincTable};
+use cody_dsp::filter::{DcBlocker, Shelf, prewarp};
+use cody_dsp::gain::{Ramp, db_to_gain};
+use cody_dsp::hadamard::{hadamard, rotate_pairs};
+use cody_dsp::lfo::{RandomLfo, SineLfo};
+use cody_dsp::{capacity, samples};
 
 /// The number of delay lines.
 pub const LINES: usize = 16;

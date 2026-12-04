@@ -3,7 +3,7 @@
 //! signal, so the loop loses energy only where its filters say so.
 //!
 //! ```
-//! use cody_reverb_core::dsp::hadamard::hadamard;
+//! use cody_dsp::hadamard::hadamard;
 //!
 //! let mut x = [1.0, 0.0, 0.0, 0.0];
 //! hadamard(&mut x);

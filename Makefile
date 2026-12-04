@@ -5,7 +5,7 @@
 #   all           : Run tests and bundle the plugin (default target).
 #   build         : Build the Cargo workspace in debug mode.
 #   bundle        : Build the plugin in release mode and bundle it as VST3 and CLAP in target/bundled.
-#   lint          : Check formatting (cargo fmt), run the linter (cargo clippy), check the docs (cargo doc) and that cody-reverb-core stays free of plugin APIs, GUI and I/O.
+#   lint          : Check formatting (cargo fmt), run the linter (cargo clippy), check the docs (cargo doc) and that cody-dsp and cody-reverb-core stay free of plugin APIs, GUI and I/O.
 #   lint_fix      : Automatically apply suggestions of the compiler and Clippy, and format the code.
 #   check         : Everything a change must pass: lint, coverage, deny and, if installed, zizmor.
 #   test          : Run the Cargo tests.
@@ -40,8 +40,13 @@
 # coverage.
 COVERAGE_MIN ?= 100
 
-# Crates that cody-reverb-core must not depend on, not even indirectly: plugin APIs, GUIs and the
-# platform belong to the plugin, see crates/cody-reverb-core/src/lib.rs.
+# The crates without plugin APIs, GUI or I/O: the shared ones and each plugin's core, see Code in
+# CLAUDE.md. Of the workspace's crates, a core may depend only on the shared ones, separated by |.
+SHARED = cody-dsp
+CORES = cody-dsp cody-reverb-core
+
+# Crates that the crates in CORES must not depend on, not even indirectly: plugin APIs, GUIs and
+# the platform belong to the plugins, see crates/cody-reverb-core/src/lib.rs.
 CORE_FORBIDDEN = nih_plug|nih-plug|clap-sys|vst3|baseview|egui|vizia|iced|sys-locale|libc|windows|objc
 
 # Crates whose tests can't reach all of their code without a host, and which coverage leaves out:
@@ -82,9 +87,21 @@ lint:
 	@cargo clippy --workspace --all-targets --all-features $(ARGS) -- -D warnings
 	@echo "Checking the documentation (cargo doc)..."
 	@RUSTDOCFLAGS="-D warnings" cargo doc --workspace --no-deps --all-features $(ARGS)
-	@echo "Checking that cody-reverb-core stays free of plugin APIs, GUI and I/O (cargo tree)..."
-	@if cargo tree --package cody-reverb-core --edges normal --prefix none $(ARGS) | grep -E '^($(CORE_FORBIDDEN))[a-z0-9_-]* v'; then \
-		echo "cody-reverb-core must not depend on these crates, see crates/cody-reverb-core/src/lib.rs."; \
+	@echo "Checking that the cores stay free of plugin APIs, GUI and I/O (cargo tree)..."
+	@for core in $(CORES); do \
+		if cargo tree --package $$core --edges normal --prefix none $(ARGS) | grep -E '^($(CORE_FORBIDDEN))[a-z0-9_-]* v'; then \
+			echo "$$core must not depend on these crates, see Code in CLAUDE.md."; \
+			exit 1; \
+		fi; \
+		if cargo tree --package $$core --edges normal --prefix none $(ARGS) | grep -E '^cody-' | grep -vE "^($$core|$(SHARED)) v"; then \
+			echo "$$core must not depend on these crates of the workspace, only on $(SHARED), see Code in CLAUDE.md."; \
+			exit 1; \
+		fi; \
+	done
+	@echo "Checking that cody-dsp depends on no crate (cargo tree)..."
+	@if [ "$$(cargo tree --package cody-dsp --edges normal --prefix none $(ARGS) | wc -l)" -ne 1 ]; then \
+		cargo tree --package cody-dsp --edges normal $(ARGS); \
+		echo "cody-dsp must not depend on any crate, see crates/cody-dsp/src/lib.rs."; \
 		exit 1; \
 	fi
 

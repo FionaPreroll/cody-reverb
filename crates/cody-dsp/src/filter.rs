@@ -3,7 +3,7 @@
 //! and quiet in f32 even when their cutoff or gain moves quickly, as in the reverb's feedback loop.
 //!
 //! ```
-//! use cody_reverb_core::dsp::filter::OnePole;
+//! use cody_dsp::filter::OnePole;
 //!
 //! let mut lowpass = OnePole::new(1_000.0, 48_000.0);
 //! let mut y = 0.0;

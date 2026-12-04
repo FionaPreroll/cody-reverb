@@ -340,6 +340,10 @@ dependencies = [
 ]
 
 [[package]]
+name = "cody-dsp"
+version = "0.1.0"
+
+[[package]]
 name = "cody-reverb"
 version = "0.1.0"
 dependencies = [
@@ -355,6 +359,7 @@ dependencies = [
 name = "cody-reverb-core"
 version = "0.1.0"
 dependencies = [
+ "cody-dsp",
  "serde",
  "serde_json",
 ]
@@ -2656,6 +2661,7 @@ name = "xtask"
 version = "0.1.0"
 dependencies = [
  "anyhow",
+ "cody-dsp",
  "cody-reverb-core",
  "hound",
  "nih_plug_xtask",

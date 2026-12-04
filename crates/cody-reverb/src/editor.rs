@@ -35,7 +35,7 @@ pub const TAB_WIDTH: f32 = 96.0;
 const SLIDER_WIDTH: f32 = 140.0;
 
 /// The sample rate the curves of the EQs are drawn at: the matched filters have nearly the same
-/// response at every rate, see `cody_reverb_core::dsp::biquad`.
+/// response at every rate, see `cody_dsp::biquad`.
 const CURVE_RATE: f64 = 48_000.0;
 /// The range of the curves, in dB, and the frequencies they span, in Hz.
 const CURVE_DB: f32 = 24.0;
@@ -524,7 +524,7 @@ fn eqs(ui: &mut egui::Ui, setter: &ParamSetter, params: &CodyReverbParams) {
                     Param::PostHighCut,
                 ],
             };
-            let settings = eq::Settings::from_params(place, &|param| params.value(param));
+            let settings = eq::settings(place, &|param| params.value(param));
             theme::card(ui, |ui| {
                 ui.vertical(|ui| {
                     ui.strong(rows[0].name(lang));

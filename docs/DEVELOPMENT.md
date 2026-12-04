@@ -19,7 +19,7 @@ Before pushing, run everything a change must pass:
 make check
 ```
 
-It checks the formatting (`cargo fmt`), runs Clippy and builds the docs with all warnings as errors, checks that `cody-reverb-core` depends on no crate with plugin APIs, GUI or I/O, runs the tests with the coverage check, checks the dependencies, and audits the workflows if zizmor is installed.
+It checks the formatting (`cargo fmt`), runs Clippy and builds the docs with all warnings as errors, checks that `cody-dsp` and `cody-reverb-core` depend on no crate with plugin APIs, GUI or I/O, and of the workspace's crates only on the shared ones, runs the tests with the coverage check, checks the dependencies, and audits the workflows if zizmor is installed.
 
 ## Building
 
@@ -34,7 +34,7 @@ builds the plugin in release mode and writes `CodyReverb.vst3` and `CodyReverb.c
 `make coverage` runs the tests with [cargo-llvm-cov](https://github.com/taiki-e/cargo-llvm-cov) and fails if they cover less than 100 % of the lines or of the functions (`COVERAGE_MIN` in the `Makefile`).
 It prints a summary per file, writes an HTML report with the covered lines to `target/llvm-cov/html` and an LCOV report to `target/llvm-cov/lcov.info`.
 
-- Coverage leaves out `crates/cody-reverb` and `xtask` (`COVERAGE_EXCLUDE` in the `Makefile`): a test can't build nih-plug's `Buffer` or `Transport` without `unsafe`, so it can't call `process`, and `xtask` hands over to nih-plug's bundler. The plugin crate stays a thin translation; clap-validator and pluginval check it in CI. Everything that can be tested without a host goes into `cody-reverb-core`.
+- Coverage leaves out `crates/cody-reverb` and `xtask` (`COVERAGE_EXCLUDE` in the `Makefile`): a test can't build nih-plug's `Buffer` or `Transport` without `unsafe`, so it can't call `process`, and `xtask` hands over to nih-plug's bundler. The plugin crate stays a thin translation; clap-validator and pluginval check it in CI. Everything that can be tested without a host goes into `cody-reverb-core`, or into `cody-dsp` if other plugins can use it.
 - The coverage of a generic function is that of its best instantiation, not of all of them together. Functions that the tests need to call with other types, e.g. readers that fail, take trait objects (`&mut dyn Read`) instead.
 - The signal processing is defined in seconds and Hz, not in samples, and its tests run at several sample rates, e.g. 44.1, 48, 96 and 192 kHz, so a dependence on the rate shows.
 
@@ -47,7 +47,7 @@ cargo xtask render target/ir.wav --rate 48000 --seconds 6 rev_time=4 rev_size=0.
 cargo xtask measure rev_bass=1 rev_damping=0
 ```
 
-`render` writes a stereo WAV file of 32-bit floats. `measure` prints the reverberation time of each octave band from 125 Hz to 16 kHz and the level, at 44.1, 48, 96 and 192 kHz, by Schroeder's backward integration, as the tests in `crates/cody-reverb-core/tests/decay.rs` do. `tests/clicks.rs` checks that no parameter clicks when it jumps from one end of its range to the other.
+`render` writes a stereo WAV file of 32-bit floats. `measure` prints the reverberation time of each octave band from 125 Hz to 16 kHz and the level, at 44.1, 48, 96 and 192 kHz, by Schroeder's backward integration, with `cody_dsp::analysis`, as the tests in `crates/cody-reverb-core/tests/decay.rs` do. `tests/clicks.rs` checks that no parameter clicks when it jumps from one end of its range to the other.
 
 `cargo xtask bench` processes noise through the whole engine, at the defaults and with every effect and EQ on, and prints the share of one core it takes at the four rates.
 
@@ -94,10 +94,10 @@ Dependabot doesn't move nih-plug, which is pinned to a git commit. To take in ne
 
 | Workflow | Runs on | Checks |
 |---|---|---|
-| `lint.yml` | pull requests, `main` | rustfmt, Clippy, rustdoc and the dependencies of the core, with a pinned Rust version, so new lints don't break unrelated changes |
+| `lint.yml` | pull requests, `main` | rustfmt, Clippy, rustdoc and the dependencies of `cody-dsp` and the core, with a pinned Rust version, so new lints don't break unrelated changes |
 | `rust-build.yml` | pull requests, `main` | the debug build |
 | `rust-test.yml` | pull requests, `main` | the tests |
-| `coverage.yml` | pull requests, `main` | 100 % of lines and functions of the core; the summary is on the run's page, the reports are an artifact and go to Codecov |
+| `coverage.yml` | pull requests, `main` | 100 % of lines and functions of `cody-dsp` and the core; the summary is on the run's page, the reports are an artifact and go to Codecov |
 | `deny.yml`, `audit.yml` | pull requests, `main`, weekly | the dependencies, with cargo-deny and cargo-audit |
 | `codeql.yml` | pull requests, `main`, weekly | CodeQL's analysis of the Rust code and of the workflows |
 | `zizmor.yml` | pull requests, `main`, weekly | the workflows, with zizmor: e.g. template injection, permissions, known vulnerable actions |

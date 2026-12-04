@@ -2,7 +2,7 @@
 //! changing them doesn't click.
 //!
 //! ```
-//! use cody_reverb_core::gain::{Ramp, db_to_gain, ramp_samples};
+//! use cody_dsp::gain::{Ramp, db_to_gain, ramp_samples};
 //!
 //! let mut level = Ramp::new(1.0, ramp_samples(48_000.0));
 //! level.set_target(db_to_gain(-6.0));
