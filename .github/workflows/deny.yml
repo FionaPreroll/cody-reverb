@@ -3,7 +3,7 @@ on:
   push:
     branches: ["main"]
   pull_request:
-    branches: ["main"]
+    branches: ["main", "dev"]
   schedule:
     # New advisories also affect unchanged code, so check regularly.
     - cron: '23 6 * * 1'
