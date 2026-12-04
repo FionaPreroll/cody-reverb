@@ -18,18 +18,19 @@
 )]
 
 use std::num::NonZeroU32;
-use std::sync::{Arc, RwLock};
+use std::sync::{Arc, PoisonError, RwLock};
 
+use cody_gui::Host;
+use cody_model::model::Model;
 use cody_reverb_core::engine::Engine;
 use cody_reverb_core::i18n::{Factory, Lang, Param};
+use cody_reverb_core::model::{MODEL, NAME};
 use cody_reverb_core::params::Scale;
 use cody_reverb_core::random::Locks;
 use nih_plug::prelude::*;
 use nih_plug_egui::EguiState;
 
-mod browse;
 pub mod editor;
-mod theme;
 
 /// The plugin's ID for CLAP hosts. Never change it: hosts find saved plugins by it.
 pub const CLAP_ID: &str = "io.github.fionapreroll.cody-reverb";
@@ -442,6 +443,62 @@ impl CodyReverbParams {
     }
 }
 
+/// The parameters as the shared window sees them: by their indices in the core's model.
+impl Host for CodyReverbParams {
+    fn model(&self) -> &'static dyn Model {
+        MODEL
+    }
+
+    fn lang(&self) -> Lang {
+        self.lang
+    }
+
+    fn float(&self, index: usize) -> Option<&FloatParam> {
+        Param::from_index(index).and_then(|param| Self::float(self, param))
+    }
+
+    fn switch(&self, index: usize) -> Option<&BoolParam> {
+        Param::from_index(index).and_then(|param| Self::switch(self, param))
+    }
+
+    fn choice(&self, index: usize) -> Option<&IntParam> {
+        Param::from_index(index).and_then(|param| Self::choice(self, param))
+    }
+
+    fn bypass(&self) -> Option<&BoolParam> {
+        Some(&self.bypass)
+    }
+
+    fn is_locked(&self, index: usize) -> bool {
+        self.locks
+            .read()
+            .unwrap_or_else(PoisonError::into_inner)
+            .shared()
+            .is_locked(index)
+    }
+
+    fn set_locked(&self, index: usize, locked: bool) {
+        if let Some(param) = Param::from_index(index) {
+            self.locks
+                .write()
+                .unwrap_or_else(PoisonError::into_inner)
+                .set(param, locked);
+        }
+    }
+
+    fn locks(&self) -> cody_model::random::Locks {
+        self.locks
+            .read()
+            .unwrap_or_else(PoisonError::into_inner)
+            .shared()
+            .clone()
+    }
+
+    fn preset_name(&self) -> &RwLock<String> {
+        &self.preset_name
+    }
+}
+
 /// The language of the operating system's locale, English if it reports none.
 #[must_use]
 pub fn system_lang() -> Lang {
@@ -470,7 +527,7 @@ impl CodyReverb {
 }
 
 impl Plugin for CodyReverb {
-    const NAME: &'static str = "Cody Reverb";
+    const NAME: &'static str = NAME;
     const VENDOR: &'static str = "FionaPreroll";
     const URL: &'static str = "https://github.com/FionaPreroll/cody-reverb";
     const EMAIL: &'static str = "";

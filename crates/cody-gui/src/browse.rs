@@ -19,8 +19,8 @@ use std::sync::{Arc, Mutex, PoisonError};
 #[cfg(not(target_os = "macos"))]
 use std::thread::{self, JoinHandle};
 
-use cody_reverb_core::i18n::{Lang, Message, Text};
-use cody_reverb_core::preset::{EXTENSION, MAX_BYTES};
+use cody_model::i18n::{Lang, Message, Named, Window};
+use cody_model::preset::{EXTENSION, MAX_BYTES};
 
 /// What a dialog ended with, for the window.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -108,23 +108,24 @@ impl Dialog {
         }
     }
 
-    /// The system's dialog, with the filter of preset files.
-    fn dialog(lang: Lang, title: Text) -> rfd::FileDialog {
+    /// The system's dialog, with the filter of a plugin's preset files.
+    fn dialog(lang: Lang, plugin: &str, title: Window) -> rfd::FileDialog {
         rfd::FileDialog::new()
             .set_title(title.get(lang))
-            .add_filter(Text::PresetFiles.get(lang), &[EXTENSION])
+            .add_filter(Named::PresetFiles.get(lang, plugin), &[EXTENSION])
     }
 
-    /// Opens the dialog that loads a preset file, unless one is open already.
-    pub fn load(&self, lang: Lang) {
-        let dialog = Self::dialog(lang, Text::LoadPreset);
+    /// Opens the dialog that loads a preset file of a plugin, unless one is open already.
+    pub fn load(&self, lang: Lang, plugin: &str) {
+        let dialog = Self::dialog(lang, plugin, Window::LoadPreset);
         self.run(move || dialog.pick_file().map(|path| read(&path)));
     }
 
-    /// Opens the dialog that saves a preset, as its JSON, to a file, unless one is open already.
-    pub fn save(&self, lang: Lang, name: &str, json: String) {
-        let dialog =
-            Self::dialog(lang, Text::SavePreset).set_file_name(format!("{name}.{EXTENSION}"));
+    /// Opens the dialog that saves a preset of a plugin, as its JSON, to a file, unless one is
+    /// open already.
+    pub fn save(&self, lang: Lang, plugin: &str, name: &str, json: String) {
+        let dialog = Self::dialog(lang, plugin, Window::SavePreset)
+            .set_file_name(format!("{name}.{EXTENSION}"));
         self.run(move || dialog.save_file().map(|path| write(&path, &json)));
     }
 
@@ -151,7 +152,7 @@ impl Dialog {
             }
             let status = self.status.clone();
             let spawned = thread::Builder::new()
-                .name(String::from("cody-reverb-dialog"))
+                .name(String::from("cody-preset-dialog"))
                 .spawn(move || finish(&status, dialog()));
             match spawned {
                 Ok(handle) => *thread = Some(handle),
@@ -194,14 +195,13 @@ impl Drop for Dialog {
 mod tests {
     use std::path::PathBuf;
 
-    use cody_reverb_core::i18n::Message;
-    use cody_reverb_core::preset::MAX_BYTES;
+    use cody_model::i18n::Message;
+    use cody_model::preset::MAX_BYTES;
 
     use super::{Dialog, Outcome, read, write};
 
     fn folder() -> PathBuf {
-        let folder =
-            std::env::temp_dir().join(format!("cody-reverb-browse-{}", std::process::id()));
+        let folder = std::env::temp_dir().join(format!("cody-gui-browse-{}", std::process::id()));
         std::fs::create_dir_all(&folder).unwrap();
         folder
     }

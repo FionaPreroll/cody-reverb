@@ -5,7 +5,7 @@
 #   all           : Run tests and bundle the plugin (default target).
 #   build         : Build the Cargo workspace in debug mode.
 #   bundle        : Build the plugin in release mode and bundle it as VST3 and CLAP in target/bundled.
-#   lint          : Check formatting (cargo fmt), run the linter (cargo clippy), check the docs (cargo doc) and that cody-dsp, cody-model and cody-reverb-core stay free of plugin APIs, GUI and I/O.
+#   lint          : Check formatting (cargo fmt), run the linter (cargo clippy), check the docs (cargo doc), that cody-dsp, cody-model and cody-reverb-core stay free of plugin APIs, GUI and I/O, and that cody-gui knows no plugin's core.
 #   lint_fix      : Automatically apply suggestions of the compiler and Clippy, and format the code.
 #   check         : Everything a change must pass: lint, coverage, deny and, if installed, zizmor.
 #   test          : Run the Cargo tests.
@@ -45,15 +45,20 @@ COVERAGE_MIN ?= 100
 SHARED = cody-dsp|cody-model
 CORES = cody-dsp cody-model cody-reverb-core
 
+# The parts of the window that the plugins share, which may use nih-plug and egui but, of the
+# workspace's crates, depend only on the shared ones above, never on a plugin's core.
+GUI = cody-gui
+
 # Crates that the crates in CORES must not depend on, not even indirectly: plugin APIs, GUIs and
 # the platform belong to the plugins, see crates/cody-reverb-core/src/lib.rs.
 CORE_FORBIDDEN = nih_plug|nih-plug|clap-sys|vst3|baseview|egui|vizia|iced|sys-locale|libc|windows|objc
 
 # Crates whose tests can't reach all of their code without a host, and which coverage leaves out:
-# the plugin, which only translates between nih-plug and cody-reverb-core, and xtask, which hands
-# over to nih-plug's bundler. clap-validator and pluginval check the plugin in CI instead, see
+# the plugin, which only translates between nih-plug and cody-reverb-core, the shared parts of the
+# window, which need nih-plug's ParamSetter, and xtask, which hands over to nih-plug's bundler.
+# clap-validator and pluginval check the plugin in CI instead, and the screenshots its window, see
 # Tests and coverage in docs/DEVELOPMENT.md.
-COVERAGE_EXCLUDE = --exclude cody-reverb --exclude xtask
+COVERAGE_EXCLUDE = --exclude cody-reverb --exclude cody-gui --exclude xtask
 
 # Default target: test, then bundle the plugin.
 all: test bundle
@@ -98,6 +103,11 @@ lint:
 			exit 1; \
 		fi; \
 	done
+	@echo "Checking that $(GUI) knows no plugin's core (cargo tree)..."
+	@if cargo tree --package $(GUI) --edges normal --prefix none $(ARGS) | grep -E '^cody-' | grep -vE "^($(GUI)|$(SHARED)) v"; then \
+		echo "$(GUI) must not depend on these crates of the workspace, only on $(SHARED), see Code in CLAUDE.md."; \
+		exit 1; \
+	fi
 	@echo "Checking that cody-dsp depends on no crate (cargo tree)..."
 	@if [ "$$(cargo tree --package cody-dsp --edges normal --prefix none $(ARGS) | wc -l)" -ne 1 ]; then \
 		cargo tree --package cody-dsp --edges normal $(ARGS); \

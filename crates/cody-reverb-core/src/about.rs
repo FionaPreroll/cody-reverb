@@ -1,17 +1,7 @@
 //! What the about window lists besides its texts: the libraries Cody Reverb is built with, and the
 //! research its signal processing rests on. Names and titles, the same in every language.
 
-/// A library the plugin is built with: its name, what it does for the plugin, its license and
-/// its home.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct Library {
-    /// The library's name.
-    pub name: &'static str,
-    /// Its license, as an SPDX expression.
-    pub license: &'static str,
-    /// Where it lives.
-    pub url: &'static str,
-}
+pub use cody_model::about::Library;
 
 /// The libraries the plugin is built with, the larger ones; the full list with every license is
 /// in the plugin's repository, as cargo deny checks it.

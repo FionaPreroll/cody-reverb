@@ -12,7 +12,7 @@
 //! assert_eq!(Param::Output.name(Lang::from_locale("en-GB")), "Output");
 //! ```
 
-pub use cody_model::i18n::{Lang, Switch};
+pub use cody_model::i18n::{Lang, Message, Named, Switch, Window};
 
 /// The plugin's parameters, with their names as hosts show them, e.g. in automation lanes. Their
 /// IDs, ranges and units are in [`crate::params`].
@@ -369,7 +369,8 @@ impl Slot {
     }
 }
 
-/// The texts of the window, apart from the names of the parameters and the places.
+/// The texts of Cody Reverb's window, apart from the names of the parameters and the places;
+/// those that all plugins share are [`Window`], [`Named`] and [`Message`].
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum Text {
     /// The tab with the main controls.
@@ -378,8 +379,6 @@ pub enum Text {
     Details,
     /// The tab with the EQs and their curves.
     Eq,
-    /// The button that opens the about window.
-    About,
     /// The section of the reverb.
     Reverb,
     /// The section of the modulation.
@@ -398,45 +397,16 @@ pub enum Text {
     MoveEarlier,
     /// The tooltip of the button that moves a place of the chain later.
     MoveLater,
-    /// The title of the about window.
-    AboutTitle,
     /// What the plugin is, in the about window.
     Description,
-    /// The label of the version.
-    Version,
-    /// The license, in the about window.
-    License,
-    /// The link to the source code.
-    Repository,
-    /// The heading of the libraries the plugin is built with.
-    BuiltWith,
-    /// The heading of the research the signal processing rests on.
-    BasedOn,
-    /// The button that closes a window.
-    Close,
-    /// The label of the list of presets.
-    Presets,
-    /// The button that loads a preset file.
-    LoadPreset,
-    /// The button that saves a preset file.
-    SavePreset,
-    /// The button that sets the parameters that aren't locked to random values.
-    Randomize,
-    /// The name of a preset of random values.
-    RandomName,
-    /// The tooltip of a parameter's lock.
-    LockHint,
-    /// The name of the preset files in the dialog.
-    PresetFiles,
 }
 
 impl Text {
     /// All texts.
-    pub const ALL: [Self; 28] = [
+    pub const ALL: [Self; 13] = [
         Self::Main,
         Self::Details,
         Self::Eq,
-        Self::About,
         Self::Reverb,
         Self::Modulation,
         Self::Echoes,
@@ -446,21 +416,7 @@ impl Text {
         Self::Order,
         Self::MoveEarlier,
         Self::MoveLater,
-        Self::AboutTitle,
         Self::Description,
-        Self::Version,
-        Self::License,
-        Self::Repository,
-        Self::BuiltWith,
-        Self::BasedOn,
-        Self::Close,
-        Self::Presets,
-        Self::LoadPreset,
-        Self::SavePreset,
-        Self::Randomize,
-        Self::RandomName,
-        Self::LockHint,
-        Self::PresetFiles,
     ];
 
     /// The text in a language.
@@ -477,7 +433,6 @@ impl Text {
             Self::Main => "Main",
             Self::Details => "Details",
             Self::Eq => "EQ",
-            Self::About => "About",
             Self::Reverb => "Reverb",
             Self::Modulation => "Modulation",
             Self::Echoes => "Pre-delay and echoes",
@@ -487,21 +442,7 @@ impl Text {
             Self::Order => "Order",
             Self::MoveEarlier => "Move earlier",
             Self::MoveLater => "Move later",
-            Self::AboutTitle => "About Cody Reverb",
             Self::Description => "An algorithmic stereo reverb with four effects and two EQs.",
-            Self::Version => "Version",
-            Self::License => "Free software under the GNU General Public License v3.0 only.",
-            Self::Repository => "Source code and issues",
-            Self::BuiltWith => "Built with",
-            Self::BasedOn => "Based on",
-            Self::Close => "Close",
-            Self::Presets => "Preset",
-            Self::LoadPreset => "Load…",
-            Self::SavePreset => "Save…",
-            Self::Randomize => "Randomize",
-            Self::RandomName => "Random",
-            Self::LockHint => "Locked: randomizing keeps it",
-            Self::PresetFiles => "Cody Reverb presets",
         }
     }
 
@@ -510,7 +451,6 @@ impl Text {
             Self::Main => "Übersicht",
             Self::Details => "Details",
             Self::Eq => "EQ",
-            Self::About => "Über",
             Self::Reverb => "Hall",
             Self::Modulation => "Modulation",
             Self::Echoes => "Vorverzögerung und Echos",
@@ -520,23 +460,7 @@ impl Text {
             Self::Order => "Reihenfolge",
             Self::MoveEarlier => "Nach vorn",
             Self::MoveLater => "Nach hinten",
-            Self::AboutTitle => "Über Cody Reverb",
             Self::Description => "Ein algorithmischer Stereo-Hall mit vier Effekten und zwei EQs.",
-            Self::Version => "Version",
-            Self::License => {
-                "Freie Software unter der GNU General Public License, nur Version 3.0."
-            }
-            Self::Repository => "Quellcode und Fehlermeldungen",
-            Self::BuiltWith => "Gebaut mit",
-            Self::BasedOn => "Beruht auf",
-            Self::Close => "Schließen",
-            Self::Presets => "Preset",
-            Self::LoadPreset => "Laden…",
-            Self::SavePreset => "Speichern…",
-            Self::Randomize => "Würfeln",
-            Self::RandomName => "Zufall",
-            Self::LockHint => "Gesperrt: Würfeln behält ihn",
-            Self::PresetFiles => "Cody-Reverb-Presets",
         }
     }
 }
@@ -619,74 +543,9 @@ impl Factory {
     }
 }
 
-/// The messages of the window about preset files.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
-pub enum Message {
-    /// "The file is larger than 64 KB, too large for a preset."
-    TooLarge,
-    /// "The file isn't a preset."
-    Invalid,
-    /// "The file isn't a preset of Cody Reverb."
-    NotAPreset,
-    /// "The preset was made by a newer version of Cody Reverb."
-    Newer,
-    /// "The file couldn't be read."
-    ReadFailed,
-    /// "The file couldn't be written."
-    WriteFailed,
-    /// "Saved."
-    Saved,
-}
-
-impl Message {
-    /// All messages.
-    pub const ALL: [Self; 7] = [
-        Self::TooLarge,
-        Self::Invalid,
-        Self::NotAPreset,
-        Self::Newer,
-        Self::ReadFailed,
-        Self::WriteFailed,
-        Self::Saved,
-    ];
-
-    /// The message in a language.
-    #[must_use]
-    pub fn get(self, lang: Lang) -> &'static str {
-        match lang {
-            Lang::En => self.en(),
-            Lang::De => self.de(),
-        }
-    }
-
-    fn en(self) -> &'static str {
-        match self {
-            Self::TooLarge => "The file is larger than 64 KB, too large for a preset.",
-            Self::Invalid => "The file isn't a preset.",
-            Self::NotAPreset => "The file isn't a preset of Cody Reverb.",
-            Self::Newer => "The preset was made by a newer version of Cody Reverb.",
-            Self::ReadFailed => "The file couldn't be read.",
-            Self::WriteFailed => "The file couldn't be written.",
-            Self::Saved => "Saved.",
-        }
-    }
-
-    fn de(self) -> &'static str {
-        match self {
-            Self::TooLarge => "Die Datei ist größer als 64 KB, zu groß für ein Preset.",
-            Self::Invalid => "Die Datei ist kein Preset.",
-            Self::NotAPreset => "Die Datei ist kein Preset von Cody Reverb.",
-            Self::Newer => "Das Preset stammt von einer neueren Version von Cody Reverb.",
-            Self::ReadFailed => "Die Datei ließ sich nicht lesen.",
-            Self::WriteFailed => "Die Datei ließ sich nicht schreiben.",
-            Self::Saved => "Gespeichert.",
-        }
-    }
-}
-
 #[cfg(test)]
 mod tests {
-    use super::{Factory, Lang, Message, Param, Slot, Text};
+    use super::{Factory, Lang, Param, Slot, Text};
     use std::collections::HashSet;
 
     #[test]
@@ -707,17 +566,14 @@ mod tests {
                 assert!(!text.get(lang).is_empty(), "{text:?} in {lang:?}");
             }
         }
-        assert_eq!(Text::Close.get(Lang::De), "Schließen");
+        assert_eq!(Text::Order.get(Lang::De), "Reihenfolge");
     }
 
     #[test]
-    fn factory_presets_and_messages_are_in_every_language() {
+    fn factory_presets_are_in_every_language() {
         for lang in Lang::ALL {
             let names: HashSet<&str> = Factory::ALL.iter().map(|f| f.name(lang)).collect();
             assert_eq!(names.len(), Factory::ALL.len());
-            for message in Message::ALL {
-                assert_ne!(message.get(lang), "");
-            }
         }
         assert_eq!(Factory::Plate.name(Lang::De), "Platte");
     }

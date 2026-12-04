@@ -1,5 +1,5 @@
-//! The look of the window: its colors, sizes and spacing, and the cards its parts sit in, after
-//! AudioRef's, with an accent of its own.
+//! The look of the windows of the suite: their colors, sizes and spacing, and the cards their
+//! parts sit in, after AudioRef's, with an accent of their own.
 
 use nih_plug_egui::egui::{
     self, Color32, CornerRadius, FontFamily, FontId, Margin, Stroke, TextStyle, Vec2,
