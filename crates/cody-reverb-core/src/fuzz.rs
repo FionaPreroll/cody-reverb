@@ -2,44 +2,27 @@
 //! sets, and for the tests, which run each of them on a few inputs: a smoke test that needs
 //! neither nightly Rust nor cargo-fuzz. See `fuzz/README.md`.
 
-use crate::i18n::Param;
-use crate::preset::{MAX_NAME, Preset};
-use crate::random::{Locks, MAX_LOCKS};
+use crate::model::MODEL;
+use crate::random::Locks;
 
-/// The text of a preset file, as bytes.
+/// The text of a preset file, as bytes: the shared checks of
+/// [`cody_model::fuzz::preset_file`] for Cody Reverb's presets.
 ///
-/// Checks beyond not crashing: a preset that is read has a name of at most [`MAX_NAME`]
-/// characters without control characters, every value in its parameter's range, and its JSON
-/// reads back as the same preset.
+/// Checks beyond not crashing: a preset that is read has a name of at most
+/// [`cody_model::preset::MAX_NAME`] characters without control characters, every value in its
+/// parameter's range, and its JSON reads back as the same preset.
 ///
 /// # Panics
 ///
 /// If one of these checks fails, which is what the fuzz target looks for.
 pub fn preset_file(data: &[u8]) {
-    let Ok(text) = std::str::from_utf8(data) else {
-        return;
-    };
-    let Ok(preset) = Preset::from_json(text) else {
-        return;
-    };
-    assert!(preset.name().chars().count() <= MAX_NAME);
-    assert!(!preset.name().chars().any(char::is_control));
-    for param in Param::ALL {
-        let spec = param.spec();
-        let value = preset.value(param);
-        assert!(
-            (spec.min..=spec.max).contains(&value),
-            "{}: {value}",
-            spec.id
-        );
-    }
-    assert_eq!(Preset::from_json(&preset.to_json()), Ok(preset));
+    cody_model::fuzz::preset_file(MODEL, data);
 }
 
 /// The JSON of the randomizer's locks in the plugin's saved state.
 ///
 /// Checks beyond not crashing: locks that are read name each parameter at most once, at most
-/// [`MAX_LOCKS`] of them, and write and read back as the same locks.
+/// [`cody_model::random::MAX_LOCKS`] of them, and write and read back as the same locks.
 ///
 /// # Panics
 ///
@@ -48,11 +31,7 @@ pub fn saved_locks(data: &[u8]) {
     let Ok(locks) = serde_json::from_slice::<Locks>(data) else {
         return;
     };
-    let locked = locks.locked();
-    assert!(locked.len() <= MAX_LOCKS.min(Param::ALL.len()));
-    for (i, param) in locked.iter().enumerate() {
-        assert!(!locked.iter().skip(i + 1).any(|other| other == param));
-    }
+    cody_model::fuzz::locks(MODEL, locks.shared());
     let json = serde_json::to_vec(&locks).unwrap_or_default();
     assert_eq!(serde_json::from_slice::<Locks>(&json).ok(), Some(locks));
 }

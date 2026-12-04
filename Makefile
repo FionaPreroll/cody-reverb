@@ -5,7 +5,7 @@
 #   all           : Run tests and bundle the plugin (default target).
 #   build         : Build the Cargo workspace in debug mode.
 #   bundle        : Build the plugin in release mode and bundle it as VST3 and CLAP in target/bundled.
-#   lint          : Check formatting (cargo fmt), run the linter (cargo clippy), check the docs (cargo doc) and that cody-dsp and cody-reverb-core stay free of plugin APIs, GUI and I/O.
+#   lint          : Check formatting (cargo fmt), run the linter (cargo clippy), check the docs (cargo doc) and that cody-dsp, cody-model and cody-reverb-core stay free of plugin APIs, GUI and I/O.
 #   lint_fix      : Automatically apply suggestions of the compiler and Clippy, and format the code.
 #   check         : Everything a change must pass: lint, coverage, deny and, if installed, zizmor.
 #   test          : Run the Cargo tests.
@@ -42,8 +42,8 @@ COVERAGE_MIN ?= 100
 
 # The crates without plugin APIs, GUI or I/O: the shared ones and each plugin's core, see Code in
 # CLAUDE.md. Of the workspace's crates, a core may depend only on the shared ones, separated by |.
-SHARED = cody-dsp
-CORES = cody-dsp cody-reverb-core
+SHARED = cody-dsp|cody-model
+CORES = cody-dsp cody-model cody-reverb-core
 
 # Crates that the crates in CORES must not depend on, not even indirectly: plugin APIs, GUIs and
 # the platform belong to the plugins, see crates/cody-reverb-core/src/lib.rs.

@@ -1,6 +1,8 @@
 # The crates of Cody Reverb, see docs/ARCHITECTURE.md:
 # - crates/cody-dsp: the signal processing that the plugins of the suite share, without plugin
 #   APIs, GUI or I/O
+# - crates/cody-model: languages, parameter specs, presets and the randomizer, which the plugins
+#   of the suite share, without plugin APIs, GUI or I/O
 # - crates/cody-reverb-core: the plugin's logic, its signal processing and its texts, without
 #   plugin APIs, GUI or I/O
 # - crates/cody-reverb: the plugin, which connects that logic to the hosts through nih-plug
@@ -21,6 +23,7 @@ publish = false
 
 [workspace.dependencies]
 cody-dsp = { path = "crates/cody-dsp" }
+cody-model = { path = "crates/cody-model" }
 cody-reverb-core = { path = "crates/cody-reverb-core" }
 # nih-plug isn't on crates.io: the fork of AudioRef, pinned to a commit of its branch `main`, the
 # same as AudioRef's, see Dependencies in docs/DEVELOPMENT.md. Keep the revisions the same.
