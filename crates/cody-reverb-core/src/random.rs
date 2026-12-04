@@ -65,6 +65,11 @@ impl Locks {
     pub fn shared(&self) -> &cody_model::random::Locks {
         &self.0
     }
+
+    /// The locks as the shared code knows them, to change, e.g. from the window.
+    pub fn shared_mut(&mut self) -> &mut cody_model::random::Locks {
+        &mut self.0
+    }
 }
 
 /// The range a parameter is randomized within, in its units, or None if it never is.
@@ -174,6 +179,9 @@ mod tests {
         locks.set(Param::Mix, false);
         assert_eq!(locks.locked().collect::<Vec<_>>(), [Param::Time]);
         assert_eq!(locks.shared().locked(), [Param::Time.index()]);
+        locks.shared_mut().set(Param::Size.index(), true);
+        assert!(locks.is_locked(Param::Size));
+        locks.set(Param::Size, false);
         let json = serde_json::to_string(&locks).unwrap();
         assert_eq!(json, r#"["rev_time"]"#);
         let back: Locks = serde_json::from_str(r#"["rev_time","no_such","rev_size"]"#).unwrap();

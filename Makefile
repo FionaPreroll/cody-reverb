@@ -5,7 +5,7 @@
 #   all           : Run tests and bundle the plugin (default target).
 #   build         : Build the Cargo workspace in debug mode.
 #   bundle        : Build the plugin in release mode and bundle it as VST3 and CLAP in target/bundled.
-#   lint          : Check formatting (cargo fmt), run the linter (cargo clippy), check the docs (cargo doc), that cody-dsp, cody-model and cody-reverb-core stay free of plugin APIs, GUI and I/O, and that cody-gui knows no plugin's core.
+#   lint          : Check formatting (cargo fmt), run the linter (cargo clippy), check the docs (cargo doc), that cody-dsp, cody-model and cody-reverb-core stay free of plugin APIs, GUI and I/O, and that cody-glue and cody-gui know no plugin's core.
 #   lint_fix      : Automatically apply suggestions of the compiler and Clippy, and format the code.
 #   check         : Everything a change must pass: lint, coverage, deny and, if installed, zizmor.
 #   test          : Run the Cargo tests.
@@ -45,9 +45,10 @@ COVERAGE_MIN ?= 100
 SHARED = cody-dsp|cody-model
 CORES = cody-dsp cody-model cody-reverb-core
 
-# The parts of the window that the plugins share, which may use nih-plug and egui but, of the
-# workspace's crates, depend only on the shared ones above, never on a plugin's core.
-GUI = cody-gui
+# The shared crates that translate between nih-plug and a plugin's model, and draw the parts of
+# the window that the plugins share: they may use nih-plug and egui but, of the workspace's
+# crates, depend only on the shared ones above and on each other, never on a plugin's core.
+GLUE = cody-glue|cody-gui
 
 # Crates that the crates in CORES must not depend on, not even indirectly: plugin APIs, GUIs and
 # the platform belong to the plugins, see crates/cody-reverb-core/src/lib.rs.
@@ -103,11 +104,13 @@ lint:
 			exit 1; \
 		fi; \
 	done
-	@echo "Checking that $(GUI) knows no plugin's core (cargo tree)..."
-	@if cargo tree --package $(GUI) --edges normal --prefix none $(ARGS) | grep -E '^cody-' | grep -vE "^($(GUI)|$(SHARED)) v"; then \
-		echo "$(GUI) must not depend on these crates of the workspace, only on $(SHARED), see Code in CLAUDE.md."; \
-		exit 1; \
-	fi
+	@echo "Checking that cody-glue and cody-gui know no plugin's core (cargo tree)..."
+	@for glue in $$(echo "$(GLUE)" | tr '|' ' '); do \
+		if cargo tree --package $$glue --edges normal --prefix none $(ARGS) | grep -E '^cody-' | grep -vE "^($(GLUE)|$(SHARED)) v"; then \
+			echo "$$glue must not depend on these crates of the workspace, only on $(GLUE)|$(SHARED), see Code in CLAUDE.md."; \
+			exit 1; \
+		fi; \
+	done
 	@echo "Checking that cody-dsp depends on no crate (cargo tree)..."
 	@if [ "$$(cargo tree --package cody-dsp --edges normal --prefix none $(ARGS) | wc -l)" -ne 1 ]; then \
 		cargo tree --package cody-dsp --edges normal $(ARGS); \

@@ -68,6 +68,7 @@ mod tests {
     use super::MODEL;
     use crate::factory;
     use crate::i18n::{Factory, Lang, Param};
+    use crate::preset::Preset;
 
     #[test]
     fn the_model_has_every_parameter_by_its_index() {
@@ -89,6 +90,10 @@ mod tests {
         for lang in Lang::ALL {
             let presets = MODEL.factory(lang);
             assert_eq!(presets.len(), Factory::ALL.len());
+            // The first is the defaults', whose name a new instance shows.
+            let defaults =
+                Preset::capture(Factory::Default.name(lang), &|param| param.spec().default);
+            assert_eq!(presets.first(), Some(&defaults.into_shared()));
             for (shared, preset) in presets.into_iter().zip(Factory::ALL) {
                 assert_eq!(shared, factory::preset(preset, lang).into_shared());
                 assert_eq!(shared.name(), preset.name(lang));

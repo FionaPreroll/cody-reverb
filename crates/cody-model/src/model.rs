@@ -39,7 +39,8 @@ pub trait Model: Sync {
     /// is nothing to do; never for a version of 0 or a newer one, which are refused before.
     fn migrate(&self, version: u32, values: &mut BTreeMap<String, f32>);
 
-    /// The factory presets, with their names in a language, in the order of their list.
+    /// The factory presets, with their names in a language, in the order of their list. The first
+    /// is that of the defaults, whose name a new instance of the plugin shows.
     fn factory(&self, lang: Lang) -> Vec<Preset>;
 
     /// The range, in its units, that the randomizer draws the parameter at an index from, or

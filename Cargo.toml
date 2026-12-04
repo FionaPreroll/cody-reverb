@@ -3,6 +3,8 @@
 #   APIs, GUI or I/O
 # - crates/cody-model: languages, parameter specs, presets and the randomizer, which the plugins
 #   of the suite share, without plugin APIs, GUI or I/O
+# - crates/cody-glue: the translation between nih-plug and a plugin's model: its host parameters,
+#   made by a macro from its parameter table
 # - crates/cody-gui: the parts of the window that the plugins of the suite share, with egui
 # - crates/cody-reverb-core: the plugin's logic, its signal processing and its texts, without
 #   plugin APIs, GUI or I/O
@@ -24,6 +26,7 @@ publish = false
 
 [workspace.dependencies]
 cody-dsp = { path = "crates/cody-dsp" }
+cody-glue = { path = "crates/cody-glue" }
 cody-gui = { path = "crates/cody-gui" }
 cody-model = { path = "crates/cody-model" }
 cody-reverb-core = { path = "crates/cody-reverb-core" }
