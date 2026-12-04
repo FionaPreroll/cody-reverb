@@ -1,5 +1,5 @@
-//! Presets: a name and the values of the parameters, by their IDs, as a JSON file that users can
-//! read, write and share.
+//! Cody Reverb's presets: a name and the values of the parameters, by their IDs, as a JSON file
+//! that users can read, write and share, in the shared format of `cody_model::preset`:
 //!
 //! ```json
 //! { "format": "cody-reverb-preset", "version": 1, "name": "Hall",
@@ -10,7 +10,8 @@
 //! to their ranges, parameters a file doesn't name keep their defaults, and IDs this version
 //! doesn't know are left out, as a newer version may have added them. The version of the format
 //! says how to read it: a file of a version this one doesn't know is refused, and one of an older
-//! version is brought up to this one first ([`migrate`]). Version 1 is the first.
+//! version is brought up to this one first (see [`crate::model::ReverbModel`]). Version 1 is the
+//! first.
 //!
 //! ```
 //! use cody_reverb_core::i18n::Param;
@@ -25,67 +26,25 @@
 //! # Ok::<(), cody_reverb_core::preset::PresetError>(())
 //! ```
 
-use std::collections::BTreeMap;
-
-use serde::{Deserialize, Serialize};
+pub use cody_model::preset::{EXTENSION, MAX_BYTES, MAX_NAME, PresetError};
 
 use crate::i18n::{Message, Param};
+use crate::model::MODEL;
 
 /// What the field `format` of a preset file says.
 pub const FORMAT: &str = "cody-reverb-preset";
 /// The version of the format this version of the plugin writes.
 pub const VERSION: u32 = 1;
-/// The largest preset file read, in bytes: a preset with every parameter takes about 3 KB.
-pub const MAX_BYTES: usize = 65_536;
-/// The most characters of a preset's name.
-pub const MAX_NAME: usize = 64;
-/// The extension of preset files.
-pub const EXTENSION: &str = "json";
 
-/// Why a text isn't a preset.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum PresetError {
-    /// Larger than [`MAX_BYTES`].
-    TooLarge,
-    /// Not JSON, or not of the shape of a preset.
-    Invalid,
-    /// JSON, but not a preset of Cody Reverb.
-    NotAPreset,
-    /// A preset of a version of the format that this version of the plugin doesn't know, made by
-    /// a newer one.
-    Newer(u32),
-}
-
-impl PresetError {
-    /// What the window says of the error.
-    #[must_use]
-    pub fn message(self) -> Message {
-        match self {
-            Self::TooLarge => Message::TooLarge,
-            Self::Invalid => Message::Invalid,
-            Self::NotAPreset => Message::NotAPreset,
-            Self::Newer(_) => Message::Newer,
-        }
+/// What the window says of an error.
+#[must_use]
+pub fn message(error: PresetError) -> Message {
+    match error {
+        PresetError::TooLarge => Message::TooLarge,
+        PresetError::Invalid => Message::Invalid,
+        PresetError::NotAPreset => Message::NotAPreset,
+        PresetError::Newer(_) => Message::Newer,
     }
-}
-
-impl core::fmt::Display for PresetError {
-    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
-        write!(f, "{self:?}")
-    }
-}
-
-impl std::error::Error for PresetError {}
-
-/// A preset file as JSON.
-#[derive(Debug, Serialize, Deserialize)]
-struct File {
-    format: String,
-    version: u32,
-    #[serde(default)]
-    name: String,
-    #[serde(default)]
-    values: BTreeMap<String, f32>,
 }
 
 /// Whether a parameter belongs in a preset: all but the bypass, which is the host's.
@@ -94,91 +53,47 @@ pub fn in_presets(param: Param) -> bool {
     param != Param::Bypass
 }
 
-/// Brings the values of a preset of an older version of the format up to [`VERSION`]. The first
-/// version is 1, so there is nothing to bring up yet; a new version adds its step here, e.g.
-/// when the meaning of a parameter's value changes, and keeps the older ones.
-///
-/// # Errors
-///
-/// A version newer than [`VERSION`], or 0, which no version wrote.
-pub fn migrate(version: u32, _values: &mut BTreeMap<String, f32>) -> Result<(), PresetError> {
-    match version {
-        VERSION => Ok(()),
-        0 => Err(PresetError::Invalid),
-        newer => Err(PresetError::Newer(newer)),
-    }
-}
-
 /// A preset: a name and a value for each parameter in presets, in its range.
 #[derive(Debug, Clone, PartialEq)]
-pub struct Preset {
-    name: String,
-    values: [f32; Param::ALL.len()],
-}
-
-/// A name cleaned for a preset: without control characters, trimmed, and cut to [`MAX_NAME`]
-/// characters.
-fn clean(name: &str) -> String {
-    let name: String = name.chars().filter(|c| !c.is_control()).collect();
-    name.trim().chars().take(MAX_NAME).collect()
-}
+pub struct Preset(cody_model::preset::Preset);
 
 impl Preset {
     /// A preset of the parameters' values, each clamped to its range.
     #[must_use]
     pub fn capture(name: &str, value: &dyn Fn(Param) -> f32) -> Self {
-        Self {
-            name: clean(name),
-            values: Param::ALL.map(|param| {
-                let spec = param.spec();
-                if in_presets(param) {
-                    spec.clamp(value(param))
-                } else {
-                    spec.default
-                }
-            }),
-        }
+        Self(cody_model::preset::Preset::capture(MODEL, name, &|index| {
+            Param::from_index(index).map_or(0.0, value)
+        }))
+    }
+
+    /// A preset of Cody Reverb from one of the shared code.
+    pub(crate) fn from_shared(preset: cody_model::preset::Preset) -> Self {
+        Self(preset)
     }
 
     /// The preset's name.
     #[must_use]
     pub fn name(&self) -> &str {
-        &self.name
+        self.0.name()
     }
 
     /// The preset's value of a parameter; the default for the bypass, which presets leave alone.
     #[must_use]
     pub fn value(&self, param: Param) -> f32 {
-        Param::ALL
-            .iter()
-            .zip(self.values)
-            .find(|(p, _)| **p == param)
-            .map_or(param.spec().default, |(_, value)| value)
+        self.0.value(param.index()).unwrap_or(param.spec().default)
     }
 
     /// The parameters a preset sets, with their values, e.g. for the window to set them.
     pub fn values(&self) -> impl Iterator<Item = (Param, f32)> + '_ {
-        Param::ALL
-            .iter()
-            .copied()
-            .zip(self.values)
-            .filter(|(param, _)| in_presets(*param))
+        self.0
+            .values(MODEL)
+            .filter_map(|(index, value)| Some((Param::from_index(index)?, value)))
     }
 
     /// The preset as the JSON of a preset file.
     #[must_use]
     pub fn to_json(&self) -> String {
-        let file = File {
-            format: FORMAT.to_owned(),
-            version: VERSION,
-            name: self.name.clone(),
-            values: self
-                .values()
-                .map(|(param, value)| (param.spec().id.to_owned(), value))
-                .collect(),
-        };
-        // A map of strings to numbers always serializes.
-        serde_json::to_string_pretty(&file).unwrap_or_default()
+        self.0.to_json(MODEL)
     }
 
     /// A preset from the JSON of a preset file.
@@ -187,29 +102,14 @@ impl Preset {
     ///
     /// The text is larger than [`MAX_BYTES`], not a preset, or of a newer version of the format.
     pub fn from_json(text: &str) -> Result<Self, PresetError> {
-        if text.len() > MAX_BYTES {
-            return Err(PresetError::TooLarge);
-        }
-        let mut file: File = serde_json::from_str(text).map_err(|_| PresetError::Invalid)?;
-        if file.format != FORMAT {
-            return Err(PresetError::NotAPreset);
-        }
-        migrate(file.version, &mut file.values)?;
-        let values = &file.values;
-        Ok(Self::capture(&file.name, &|param| {
-            values
-                .get(param.spec().id)
-                .copied()
-                .unwrap_or(param.spec().default)
-        }))
+        cody_model::preset::Preset::from_json(MODEL, text).map(Self)
     }
 }
 
 #[cfg(test)]
 mod tests {
-    use super::{FORMAT, MAX_BYTES, MAX_NAME, Preset, PresetError, VERSION, in_presets, migrate};
+    use super::{FORMAT, MAX_BYTES, MAX_NAME, Preset, PresetError, VERSION, in_presets, message};
     use crate::i18n::{Message, Param};
-    use std::collections::BTreeMap;
 
     fn changed() -> Preset {
         Preset::capture("My hall", &|param| match param {
@@ -258,16 +158,14 @@ mod tests {
             "a".repeat(MAX_BYTES)
         );
         assert_eq!(Preset::from_json(&large), Err(PresetError::TooLarge));
-        assert_eq!(PresetError::Newer(2).to_string(), "Newer(2)");
-        for (error, message) in [
+        for (error, text) in [
             (PresetError::TooLarge, Message::TooLarge),
             (PresetError::Invalid, Message::Invalid),
             (PresetError::NotAPreset, Message::NotAPreset),
             (PresetError::Newer(3), Message::Newer),
         ] {
-            assert_eq!(error.message(), message);
+            assert_eq!(message(error), text);
         }
-        assert_eq!(migrate(VERSION, &mut BTreeMap::new()), Ok(()));
     }
 
     #[test]

@@ -31,10 +31,20 @@ name = "cody-dsp"
 version = "0.1.0"
 
 [[package]]
+name = "cody-model"
+version = "0.1.0"
+dependencies = [
+ "cody-dsp",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "cody-reverb-core"
 version = "0.1.0"
 dependencies = [
  "cody-dsp",
+ "cody-model",
  "serde",
  "serde_json",
 ]

@@ -1,5 +1,5 @@
-//! The parameter model: for each parameter its ID, which hosts save projects by and which never
-//! changes, its range, default, unit and scale, and how its values read as text. The plugin builds
+//! The parameters of Cody Reverb: for each its spec (`cody_model::spec`), with its ID, which hosts
+//! save projects by and which never changes, its range, default, unit and scale. The plugin builds
 //! its host parameters from it, and the core clamps what it gets to these ranges.
 //!
 //! ```
@@ -12,184 +12,32 @@
 //! assert_eq!(time.parse("1.5 s"), Some(1.5));
 //! ```
 
+pub use cody_model::spec::{Choices, Scale, Spec, Unit};
+
 use crate::chain::Order;
-use crate::i18n::{Lang, Param, Slot, Switch};
+use crate::i18n::{Lang, Param, Slot};
 
-/// The unit a parameter shows its value in.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
-pub enum Unit {
-    /// A share from 0 to 1, shown as a percentage.
-    Percent,
-    /// Seconds.
-    Seconds,
-    /// Milliseconds.
-    Milliseconds,
-    /// Hertz.
-    Hertz,
-    /// Decibels, a level or a change of level.
-    Decibels,
-    /// A factor, shown with "×".
-    Factor,
-    /// On or off.
-    Toggle,
-    /// Bits of a sample.
-    Bits,
-    /// The order of the chain, as the index of a permutation, see [`crate::chain::Order`].
-    Order,
-}
+/// The orders of the chain, as the choices of [`Param::Order`]: the names of the places between
+/// arrows, e.g. "Reverb → Degrade → Flanger → Chorus → Distortion".
+#[derive(Debug)]
+pub struct Orders;
 
-/// How a parameter's range spreads over its control.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
-pub enum Scale {
-    /// Even steps.
-    Linear,
-    /// Even ratios, e.g. for times and frequencies.
-    Logarithmic,
-}
+/// The unit of [`Param::Order`].
+pub const ORDER: Unit = Unit::Choice(&Orders);
 
-/// A parameter's range, default, unit and scale.
-#[derive(Debug, Clone, Copy, PartialEq)]
-pub struct Spec {
-    /// The ID hosts save projects by; it never changes.
-    pub id: &'static str,
-    /// The lowest value.
-    pub min: f32,
-    /// The highest value.
-    pub max: f32,
-    /// The value of a new instance.
-    pub default: f32,
-    /// The unit the value is shown in.
-    pub unit: Unit,
-    /// How the range spreads over the control.
-    pub scale: Scale,
-}
-
-impl Spec {
-    /// A value clamped to the range, and the default for NaN.
-    #[must_use]
-    pub fn clamp(&self, value: f32) -> f32 {
-        if value.is_nan() {
-            self.default
-        } else {
-            value.clamp(self.min, self.max)
-        }
+impl Choices for Orders {
+    fn name(&self, value: f32, lang: Lang) -> String {
+        let names = Order::from_value(value).slots().map(|slot| slot.name(lang));
+        names.join(" \u{2192} ")
     }
 
-    /// The exponent of a skewed range, `((value − min) / (max − min))^skew`, that puts the
-    /// geometric mean of the range in the middle of the control, for a logarithmic scale; 1 for a
-    /// linear one.
-    #[must_use]
-    pub fn skew(&self) -> f32 {
-        match self.scale {
-            Scale::Linear => 1.0,
-            Scale::Logarithmic => {
-                let middle = (self.min * self.max).sqrt();
-                let share = (middle - self.min) / (self.max - self.min);
-                -core::f32::consts::LN_2 / share.ln()
-            }
-        }
-    }
-
-    /// A value as text in a language, with its unit, e.g. "2.50 s", "4.00 kHz" or "35%".
-    #[must_use]
-    pub fn format(&self, value: f32, lang: Lang) -> String {
-        // Three digits: two decimals below 10, one below 100, none above.
-        let decimals =
-            |value: f32| 2 - usize::from(value.abs() >= 10.0) - usize::from(value.abs() >= 100.0);
-        let (number, unit) = match self.unit {
-            Unit::Percent => {
-                let unit = match lang {
-                    Lang::En => "%",
-                    Lang::De => "\u{a0}%",
-                };
-                (format!("{:.0}", value * 100.0), unit)
-            }
-            Unit::Seconds => (format!("{value:.*}", decimals(value)), " s"),
-            Unit::Milliseconds => (format!("{value:.*}", decimals(value)), " ms"),
-            Unit::Hertz if value >= 1_000.0 => {
-                let khz = value / 1_000.0;
-                (format!("{khz:.*}", decimals(khz)), " kHz")
-            }
-            Unit::Hertz => (format!("{value:.*}", decimals(value)), " Hz"),
-            Unit::Decibels => (format!("{value:.1}"), " dB"),
-            Unit::Factor => (format!("{value:.2}"), "\u{d7}"),
-            Unit::Toggle => {
-                let switch = if value >= 0.5 {
-                    Switch::On
-                } else {
-                    Switch::Off
-                };
-                return switch.name(lang).to_owned();
-            }
-            Unit::Bits => (
-                format!("{value:.1}"),
-                match lang {
-                    Lang::En => " bits",
-                    Lang::De => " Bit",
-                },
-            ),
-            Unit::Order => {
-                let names = Order::from_value(value).slots().map(|slot| slot.name(lang));
-                return names.join(" \u{2192} ");
-            }
-        };
-        let number = match lang {
-            Lang::En => number,
-            Lang::De => number.replace('.', ","),
-        };
-        format!("{number}{unit}")
-    }
-
-    /// A value from text as users type it, in either language, with or without its unit, e.g.
-    /// "2,5", "250 ms" for seconds, "4k" for Hz, "35" or "35 %" for a share; clamped to the range.
-    /// None for text that isn't a value.
-    #[must_use]
-    pub fn parse(&self, text: &str) -> Option<f32> {
-        let text = text.trim();
-        if self.unit == Unit::Toggle {
-            let named = |switch: Switch| {
-                Lang::ALL
-                    .iter()
-                    .any(|lang| text.eq_ignore_ascii_case(switch.name(*lang)))
-            };
-            if named(Switch::On) {
-                return Some(1.0);
-            }
-            if named(Switch::Off) {
-                return Some(0.0);
-            }
-        }
-        if self.unit == Unit::Order
-            && let Some(order) = parse_order(text)
-        {
-            #[expect(clippy::cast_precision_loss, reason = "an index below 120")]
-            return Some(order.index() as f32);
-        }
-        let split = text
-            .find(|c: char| !(c.is_ascii_digit() || matches!(c, '.' | ',' | '-' | '+')))
-            .unwrap_or(text.len());
-        let (number, suffix) = text.split_at(split);
-        let number: f32 = number.replace(',', ".").parse().ok()?;
-        let suffix = suffix.trim().to_ascii_lowercase();
-        let factor = match (self.unit, suffix.as_str()) {
-            (Unit::Percent, "" | "%") => 0.01,
-            (Unit::Seconds, "ms") => 0.001,
-            (Unit::Milliseconds, "s") | (Unit::Hertz, "k" | "khz") => 1_000.0,
-            (Unit::Seconds, "" | "s")
-            | (Unit::Milliseconds, "" | "ms")
-            | (Unit::Hertz, "" | "hz")
-            | (Unit::Decibels, "" | "db")
-            | (Unit::Factor, "" | "x" | "\u{d7}")
-            | (Unit::Bits, "" | "bit" | "bits")
-            | (Unit::Toggle | Unit::Order, "") => 1.0,
-            _ => return None,
-        };
-        let value = number * factor;
-        value.is_finite().then(|| self.clamp(value))
+    fn value(&self, name: &str) -> Option<f32> {
+        #[expect(clippy::cast_precision_loss, reason = "an index below 120")]
+        parse_order(name).map(|order| order.index() as f32)
     }
 }
 
-/// An order written as [`Spec::format`] writes it: the names of the places, in either language,
+/// An order written as [`Orders`] names it: the names of the places, in either language,
 /// between arrows.
 fn parse_order(text: &str) -> Option<Order> {
     let mut slots = Slot::ALL;
@@ -216,14 +64,7 @@ const fn spec(
     unit: Unit,
     scale: Scale,
 ) -> Spec {
-    Spec {
-        id,
-        min,
-        max,
-        default,
-        unit,
-        scale,
-    }
+    Spec::new(id, min, max, default, unit, scale)
 }
 
 impl Param {
@@ -231,6 +72,19 @@ impl Param {
     #[must_use]
     pub fn from_id(id: &str) -> Option<Self> {
         Self::ALL.into_iter().find(|param| param.spec().id == id)
+    }
+
+    /// The parameter's index in [`Param::ALL`], by which the shared presets and the randomizer
+    /// know it, see [`crate::model`].
+    #[must_use]
+    pub const fn index(self) -> usize {
+        self as usize
+    }
+
+    /// The parameter at an index in [`Param::ALL`].
+    #[must_use]
+    pub fn from_index(index: usize) -> Option<Self> {
+        Self::ALL.get(index).copied()
     }
 
     /// The parameter's range, default, unit and scale.
@@ -276,7 +130,7 @@ impl Param {
             Self::Freeze => spec("rev_freeze", 0.0, 1.0, 0.0, Toggle, Linear),
             Self::DryWet => spec("dry_wet", 0.0, 1.0, 1.0, Percent, Linear),
             Self::WetGain => spec("wet_gain", -24.0, 12.0, 0.0, Decibels, Linear),
-            Self::Order => spec("fx_order", 0.0, 119.0, 0.0, Unit::Order, Linear),
+            Self::Order => spec("fx_order", 0.0, 119.0, 0.0, ORDER, Linear),
             Self::DegradeOn => spec("deg_on", 0.0, 1.0, 0.0, Toggle, Linear),
             Self::DegradeMix => spec("deg_mix", 0.0, 1.0, 1.0, Percent, Linear),
             Self::DegradeRate => spec("deg_rate", 500.0, 48_000.0, 11_025.0, Hertz, Logarithmic),
@@ -377,11 +231,14 @@ mod tests {
     }
 
     #[test]
-    fn parameters_by_their_ids() {
-        for param in Param::ALL {
+    fn parameters_by_their_ids_and_indices() {
+        for (index, param) in Param::ALL.into_iter().enumerate() {
             assert_eq!(Param::from_id(param.spec().id), Some(param));
+            assert_eq!(param.index(), index);
+            assert_eq!(Param::from_index(index), Some(param));
         }
         assert_eq!(Param::from_id("no such parameter"), None);
+        assert_eq!(Param::from_index(Param::ALL.len()), None);
     }
 
     #[test]

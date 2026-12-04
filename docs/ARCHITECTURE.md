@@ -7,11 +7,12 @@ How Cody Reverb is built inside: its crates, its threads, the path of the signal
 | Crate | Holds | Depends on |
 |---|---|---|
 | `crates/cody-dsp` | The signal processing that the plugins of the suite share, as plain Rust: the building blocks (`delay`, `filter`, `biquad`, `halfband`, `hadamard`, `lfo`, `smooth`, `envelope`), levels and ramps (`gain`), the four effects with their switch (`effects`), the EQ (`eq`) and the measurements of the sound (`analysis`). It knows no parameters: each block takes settings in seconds, Hz and dB. | nothing |
-| `crates/cody-reverb-core` | The logic as plain Rust: the reverb (`reverb`), the settings of the effects and the EQs from the parameters (`effects`, `eq`), the chain with its order (`chain`), the processing of the plugin (`engine`), the parameter model (`params`), the texts (`i18n`), what the about window lists (`about`), the presets (`preset`, `factory`), the randomizer and its locks (`random`), the entry points of the fuzz targets (`fuzz`) and the reverb's impulse response (`analysis`). | `cody-dsp`; serde and serde_json, for the presets and the locks; no crate with plugin APIs, GUI or I/O, `make lint` checks it |
+| `crates/cody-model` | What the plugins of the suite share beyond their signal processing, as plain Rust: the languages and the texts they share (`i18n`), the specs of parameters with their units and how their values read as text (`spec`), the presets as JSON files (`preset`), the randomizer with its locks (`random`) and the checks of their fuzz targets (`fuzz`). Presets and randomizer work on a plugin's parameters by their indices, through the trait `model::Model`, which each core implements once. | `cody-dsp`, serde, serde_json |
+| `crates/cody-reverb-core` | The logic as plain Rust: the reverb (`reverb`), the settings of the effects and the EQs from the parameters (`effects`, `eq`), the chain with its order (`chain`), the processing of the plugin (`engine`), the specs of its parameters (`params`), its texts (`i18n`), what the about window lists (`about`), its model for the shared code (`model`), its presets and their format (`preset`, `factory`), the ranges of its randomizer and its locks (`random`), the entry points of the fuzz targets (`fuzz`) and the reverb's impulse response (`analysis`). | `cody-dsp`, `cody-model`; serde and serde_json, for the locks; no crate with plugin APIs, GUI or I/O, `make lint` checks it |
 | `crates/cody-reverb` | The plugin: nih-plug, the host parameters built from the parameter model, the language of the system, the window (`editor`, `theme`), and the dialog for preset files (`browse`). | `cody-reverb-core`, `cody-dsp`, nih-plug, nih_plug_egui, rfd, sys-locale; dispatch2 on macOS |
 | `xtask` | The bundler, `cargo xtask bundle cody-reverb --release`, and the offline rendering, measuring and benchmarking of the sound, `cargo xtask render`, `measure` and `bench`, see [DEVELOPMENT.md](DEVELOPMENT.md#rendering-and-measuring). | nih-plug's xtask, `cody-reverb-core`, `cody-dsp`, hound, anyhow |
 
-`cody-dsp` and the core can be tested without a host, to 100 % of their lines and functions. The plugin crate only translates between nih-plug and the core. Further plugins of the suite get a core and a plugin crate of their own and share `cody-dsp`; a core depends, of the workspace's crates, only on the shared ones, never on another plugin's core.
+`cody-dsp`, `cody-model` and the core can be tested without a host, to 100 % of their lines and functions. The plugin crate only translates between nih-plug and the core. Further plugins of the suite get a core and a plugin crate of their own and share `cody-dsp` and `cody-model`; a core depends, of the workspace's crates, only on the shared ones, never on another plugin's core.
 
 `fuzz/` is a workspace of its own with the fuzz targets, see [fuzz/README.md](../fuzz/README.md). `screenshots/` is one too: the plugin as a standalone program, with nih-plug's host for standalone plugins, so CI can take pictures of the window without a DAW, see [DEVELOPMENT.md](DEVELOPMENT.md#screenshots).
 
@@ -88,23 +89,23 @@ Every control is a slider or switch of nih-plug: it tells the host where an auto
 
 ## Presets
 
-A preset (`cody_reverb_core::preset`) is a name and a value for every parameter but the bypass, which is the host's, saved as a JSON file that users can read, write and share:
+A preset (`cody_reverb_core::preset`, in the format of `cody_model::preset` that the plugins of the suite share) is a name and a value for every parameter but the bypass, which is the host's, saved as a JSON file that users can read, write and share:
 
 ```json
 { "format": "cody-reverb-preset", "version": 1, "name": "Hall", "values": { "rev_time": 2.5, "rev_size": 0.7 } }
 ```
 
 - **Reading never trusts a file:** larger than 64 KB is refused; values are clamped to their ranges; parameters a file doesn't name keep their defaults; IDs this version doesn't know are left out, as a newer version may have added them; names lose control characters and are cut to 64 characters.
-- **Versions:** a file names the version of its format. One of a version this one doesn't know, made by a newer Cody Reverb, is refused with a message; one of an older version is brought up to this one first (`preset::migrate`). Version 1 is the first, so there is nothing to bring up yet.
+- **Versions:** a file names the version of its format. One of a version this one doesn't know, made by a newer Cody Reverb, is refused with a message; one of an older version is brought up to this one first (`Model::migrate`, which `cody_reverb_core::model` implements). Version 1 is the first, so there is nothing to bring up yet.
 - **Factory presets** (`cody_reverb_core::factory`): twelve, from a small room to an endless pad, each the defaults with the values that make it, with names in both languages.
-- **Randomizer** (`cody_reverb_core::random`): new values for the parameters that aren't locked, each within a range that still sounds like a reverb, and the effects and EQs each switched on with a chance of a quarter; the levels, the bypass and the freeze are never randomized. The locks are saved with the project, as the IDs of the locked parameters.
+- **Randomizer** (`cody_model::random`, with Cody Reverb's ranges in `cody_reverb_core::random`): new values for the parameters that aren't locked, each within a range that still sounds like a reverb, and the effects and EQs each switched on with a chance of a quarter; the levels, the bypass and the freeze are never randomized. The locks are saved with the project, as the IDs of the locked parameters.
 - **The window** applies a preset by setting each parameter as one gesture, so the host records it like a turn of a control; it shows the name of the last preset, which is saved with the project.
 
-Every parser of input from outside has a fuzz target in `fuzz/`: `preset_file` for the preset files and `saved_locks` for the locks in the saved state, with smoke tests in `cody_reverb_core::fuzz`.
+Every parser of input from outside has a fuzz target in `fuzz/`: `preset_file` for the preset files and `saved_locks` for the locks in the saved state, with smoke tests in `cody_reverb_core::fuzz`; their checks are shared, in `cody_model::fuzz`.
 
 ## Parameters
 
-The parameter model is in `cody_reverb_core::params`: each parameter's ID, range, default, unit and scale, and its values as text in English and German, e.g. "2.50 s" and "2,50 s". The plugin builds its host parameters from it; logarithmic ranges have their geometric mean in the middle of the control.
+The parameters are in `cody_reverb_core::params`: each parameter's spec (`cody_model::spec`), with its ID, range, default, unit and scale, and its values as text in English and German, e.g. "2.50 s" and "2,50 s". The plugin builds its host parameters from it; logarithmic ranges have their geometric mean in the middle of the control.
 
 | ID | Name (English, German) | Range | Default |
 |---|---|---|---|

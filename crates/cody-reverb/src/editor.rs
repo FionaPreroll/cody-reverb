@@ -15,7 +15,7 @@ use cody_reverb_core::chain::{Order, SLOTS};
 use cody_reverb_core::eq::{self, Place};
 use cody_reverb_core::factory;
 use cody_reverb_core::i18n::{Factory, Lang, Message, Param, Slot, Text};
-use cody_reverb_core::preset::Preset;
+use cody_reverb_core::preset::{self, Preset};
 use cody_reverb_core::random;
 use nih_plug::prelude::{BoolParam, Editor, ParamSetter};
 use nih_plug_egui::egui::{self, Color32, Pos2, Rect, Shape, Stroke, Vec2};
@@ -179,7 +179,7 @@ fn presets(ui: &mut egui::Ui, setter: &ParamSetter, state: &mut State) {
                     apply(setter, &params, &preset);
                     None
                 }
-                Err(error) => Some(error.message()),
+                Err(error) => Some(preset::message(error)),
             },
             Outcome::Saved => Some(Message::Saved),
             Outcome::Failed(message) => Some(message),
