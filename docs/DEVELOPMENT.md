@@ -119,8 +119,9 @@ Settings of the repository that the workflows rely on, made once by an admin:
 
 - Every feature or fix gets its own branch off `origin/main`, named `feature/<name_in_snake_case>` or `fix/<name_in_snake_case>`, for example `feature/fdn_reverb` or `fix/bypass_click`, and one pull request against `main`. One feature or fix a branch keeps a pull request easy to review and to take back.
 - Nobody pushes to `main`: changes reach it by pull request only.
+- A larger rework that takes several pull requests, such as splitting the code into crates for more plugins, gathers on the branch `dev`: its pull requests go against `dev` instead of `main`, and `dev` reaches `main` in one pull request once it is done. CI runs on pull requests against `dev` as against `main`.
 - A pull request starts from `.github/pull_request_template.md`: what changes and why, how to hear or see it, where it was tried, and a checklist of the project's rules.
-- CI runs on every pull request (see above); it must pass before the pull request is merged.
+- CI runs on every pull request against `main` or `dev` (see above); it must pass before the pull request is merged.
 
 ## Changelog and versions
 

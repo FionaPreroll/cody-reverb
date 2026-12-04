@@ -1,7 +1,7 @@
 name: Fuzzing
 on:
   pull_request:
-    branches: ["main"]
+    branches: ["main", "dev"]
   schedule:
     # Longer runs find what the short runs on pull requests miss.
     - cron: '47 4 * * 0'
