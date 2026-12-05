@@ -3,6 +3,7 @@
 
 use std::sync::RwLock;
 
+use cody_dsp::curve::Curve;
 use cody_model::i18n::Lang;
 use cody_model::model::Model;
 use cody_model::random::Locks;
@@ -41,6 +42,14 @@ pub trait Host: Sync {
     /// The name of the preset last loaded, saved or randomized, which the window shows and the
     /// project saves.
     fn preset_name(&self) -> &RwLock<String>;
+
+    /// The curve of the model at an index, see `cody_model::curve`; the default curve past the
+    /// last one.
+    fn curve(&self, index: usize) -> Curve;
+
+    /// Sets the curve of the model at an index, within its spec; nothing past the last one. The
+    /// window tells the host that the project changed, as for no parameter.
+    fn set_curve(&self, index: usize, curve: &Curve);
 
     /// The current value of the parameter at an index, in the units of the model; 0 or 1 for a
     /// switch, the index of a choice.

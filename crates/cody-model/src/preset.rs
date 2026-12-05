@@ -1,5 +1,6 @@
-//! Presets: a name and the values of a plugin's parameters, by their IDs, as a JSON file that users
-//! can read, write and share. Each plugin names its own format and version, see [`Model`]:
+//! Presets: a name and the values of a plugin's parameters, by their IDs, and its curves, if it has
+//! any, as a JSON file that users can read, write and share. Each plugin names its own format and
+//! version, see [`Model`]:
 //!
 //! ```json
 //! { "format": "cody-reverb-preset", "version": 1, "name": "Hall",
@@ -8,14 +9,17 @@
 //!
 //! Reading a file never trusts it: files larger than [`MAX_BYTES`] are refused, values are clamped
 //! to their ranges, parameters a file doesn't name keep their defaults, and IDs the plugin doesn't
-//! know are left out, as a newer version may have added them. The version of the format says how
+//! know are left out, as a newer version may have added them; curves are kept within their specs
+//! ([`crate::curve::read`]), the same way. The version of the format says how
 //! to read it: a file of a version the plugin doesn't know is refused, and one of an older version
 //! is brought up to the plugin's first ([`Model::migrate`]).
 
 use std::collections::BTreeMap;
 
+use cody_dsp::curve::Curve;
 use serde::{Deserialize, Serialize};
 
+use crate::curve::{self, SavedCurves};
 use crate::i18n::Message;
 use crate::model::Model;
 
@@ -71,14 +75,17 @@ struct File {
     name: String,
     #[serde(default)]
     values: BTreeMap<String, f32>,
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    curves: SavedCurves,
 }
 
-/// A preset: a name and a value for each parameter of a plugin, by its index, in its range; the
-/// default for the parameters that aren't in presets.
+/// A preset: a name and a value for each parameter of a plugin, by its index, in its range, the
+/// default for the parameters that aren't in presets; and each of its curves, within its spec.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Preset {
     name: String,
     values: Vec<f32>,
+    curves: Vec<Curve>,
 }
 
 /// A name cleaned for a preset: without control characters, trimmed, and cut to [`MAX_NAME`]
@@ -104,7 +111,36 @@ impl Preset {
                     })
                 })
                 .collect(),
+            curves: model
+                .curves()
+                .iter()
+                .map(curve::CurveSpec::default_curve)
+                .collect(),
         }
+    }
+
+    /// The preset with the plugin's curves, by their indices, each within its spec.
+    #[must_use]
+    pub fn with_curves(mut self, model: &dyn Model, curve: &dyn Fn(usize) -> Curve) -> Self {
+        self.curves = model
+            .curves()
+            .iter()
+            .enumerate()
+            .map(|(index, spec)| spec.clamp(&curve(index)))
+            .collect();
+        self
+    }
+
+    /// The preset's curve at an index, or None past the last one.
+    #[must_use]
+    pub fn curve(&self, index: usize) -> Option<&Curve> {
+        self.curves.get(index)
+    }
+
+    /// The preset's curves, by their indices.
+    #[must_use]
+    pub fn curves(&self) -> &[Curve] {
+        &self.curves
     }
 
     /// The preset's name.
@@ -141,6 +177,7 @@ impl Preset {
                 .values(model)
                 .filter_map(|(index, value)| Some((model.spec(index)?.id.to_owned(), value)))
                 .collect(),
+            curves: curve::save(model.curves(), &self.curves),
         };
         // A map of strings to numbers always serializes.
         serde_json::to_string_pretty(&file).unwrap_or_default()
@@ -166,11 +203,13 @@ impl Preset {
             older => model.migrate(older, &mut file.values),
         }
         let values = &file.values;
-        Ok(Self::capture(model, &file.name, &|index| {
+        let mut preset = Self::capture(model, &file.name, &|index| {
             model.spec(index).map_or(0.0, |spec| {
                 values.get(spec.id).copied().unwrap_or(spec.default)
             })
-        }))
+        });
+        preset.curves = curve::read(model.curves(), &file.curves);
+        Ok(preset)
     }
 }
 
@@ -272,6 +311,52 @@ mod tests {
                     .map_or(0.0, |spec| spec.default)
             })
         );
+    }
+
+    #[test]
+    #[allow(
+        clippy::float_cmp,
+        reason = "curves written and read back must be the very same"
+    )]
+    fn presets_hold_the_curves() {
+        use cody_dsp::curve::{Curve, Point};
+
+        use crate::curve::tests::SPECS;
+        use crate::model::tests::{LEVEL_CURVE, PITCH};
+
+        let pitch = Curve::new(
+            36.0,
+            &[Point {
+                seconds: 0.02,
+                value: 5.0,
+                bend: 0.4,
+            }],
+        );
+        let preset = changed().with_curves(MODEL, &|index| {
+            if index == PITCH {
+                pitch
+            } else {
+                Curve::new(0.5, &[])
+            }
+        });
+        assert_eq!(preset.curve(PITCH), Some(&pitch));
+        // Within its spec: too few points make the default.
+        assert_eq!(preset.curve(LEVEL_CURVE), Some(&SPECS[1].default_curve()));
+        assert_eq!(preset.curve(2), None);
+        assert_eq!(preset.curves().len(), 2);
+        let json = preset.to_json(MODEL);
+        assert!(json.contains("\"curves\""));
+        assert_eq!(Preset::from_json(MODEL, &json), Ok(preset));
+        // A preset of the defaults has the default curves; a file without curves too.
+        let bare = Preset::from_json(MODEL, r#"{"format":"test-preset","version":2}"#).unwrap();
+        assert_eq!(bare.curve(PITCH), Some(&SPECS[0].default_curve()));
+        // Odd curves in a file are kept within their specs.
+        let odd = r#"{"format":"test-preset","version":2,
+            "curves":{"pitch":{"start":500,"points":[[-1,0,9]]},"what":{"start":0,"points":[]}}}"#;
+        let read = Preset::from_json(MODEL, odd).unwrap();
+        let pitch = read.curve(PITCH).unwrap();
+        assert_eq!(pitch.start, 72.0);
+        assert_eq!(pitch.points().first().map(|point| point.bend), Some(1.0));
     }
 
     #[test]

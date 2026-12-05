@@ -66,3 +66,10 @@ path = "fuzz_targets/kick_sample_file.rs"
 test = false
 doc = false
 bench = false
+
+[[bin]]
+name = "kick_saved_curves"
+path = "fuzz_targets/kick_saved_curves.rs"
+test = false
+doc = false
+bench = false

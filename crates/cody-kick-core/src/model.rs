@@ -1,10 +1,12 @@
 //! Cody Kick as the shared code of `cody-model` and the shared window see it: its name, each
-//! parameter by its index in [`Param::ALL`], and its presets, in the shared format of
-//! `cody_model::preset`:
+//! parameter by its index in [`Param::ALL`], its curves by their index in
+//! [`crate::params::CURVES`], and its presets, in the shared format of `cody_model::preset`, with
+//! each curve's start and points (time from the point before in seconds, value, bend):
 //!
 //! ```json
 //! { "format": "cody-kick-preset", "version": 1, "name": "Rawstyle",
-//!   "values": { "dist_2_on": 1, "dist_2_drive": 24 } }
+//!   "values": { "dist_2_on": 1, "dist_2_drive": 24 },
+//!   "curves": { "level": { "start": 0, "points": [[0.0005, 1, 0], [0.4, 0, 0.3]] } } }
 //! ```
 //!
 //! ```
@@ -13,21 +15,25 @@
 //! use cody_model::preset::Preset;
 //!
 //! let preset = Preset::from_json(MODEL, r#"{"format":"cody-kick-preset","version":1,
-//!     "name":"Long","values":{"amp_decay":900,"punch_level":7.0}}"#)?;
-//! assert_eq!(preset.value(Param::Decay.index()), Some(900.0));
+//!     "name":"Long","values":{"punch_decay":90,"punch_level":7.0}}"#)?;
+//! assert_eq!(preset.value(Param::PunchDecay.index()), Some(90.0));
 //! assert_eq!(preset.value(Param::PunchLevel.index()), Some(1.0)); // clamped
 //! # Ok::<(), cody_model::preset::PresetError>(())
 //! ```
 
 use std::collections::BTreeMap;
 
+use cody_dsp::curve::Curve;
+use cody_dsp::lfo::Rng;
+use cody_model::curve::CurveSpec;
 use cody_model::model::Model;
 use cody_model::preset::Preset;
 use cody_model::spec::Spec;
 
 use crate::factory;
 use crate::i18n::{Factory, Lang, Param};
-use crate::random::range;
+use crate::params::{CURVES, Shape};
+use crate::random::{curve, range};
 
 /// The plugin's name, as hosts and texts name it.
 pub const NAME: &str = "Cody Kick";
@@ -89,6 +95,14 @@ impl Model for KickModel {
     fn random_range(&self, index: usize) -> Option<(f32, f32)> {
         Param::from_index(index).and_then(range)
     }
+
+    fn curves(&self) -> &'static [CurveSpec] {
+        &CURVES
+    }
+
+    fn random_curve(&self, index: usize, rng: &mut Rng) -> Option<Curve> {
+        Shape::ALL.get(index).map(|shape| curve(*shape, rng))
+    }
 }
 
 #[cfg(test)]
@@ -107,13 +121,17 @@ mod tests {
         }
         assert_eq!(MODEL.spec(Param::ALL.len()), None);
         assert!(!MODEL.in_presets(Param::Bypass.index()));
-        assert!(MODEL.in_presets(Param::Decay.index()));
+        assert!(MODEL.in_presets(Param::PunchDecay.index()));
         assert!(!MODEL.in_presets(Param::ALL.len()));
         assert_eq!(MODEL.random_range(Param::Output.index()), None);
         assert_eq!(
-            MODEL.random_range(Param::Decay.index()),
-            Some((150.0, 1_200.0))
+            MODEL.random_range(Param::PunchDecay.index()),
+            Some((3.0, 40.0))
         );
+        assert_eq!(MODEL.curves().len(), 2);
+        let mut rng = cody_dsp::lfo::Rng::new(1);
+        assert!(MODEL.random_curve(1, &mut rng).is_some());
+        assert!(MODEL.random_curve(2, &mut rng).is_none());
         assert_eq!(MODEL.name(), "Cody Kick");
         assert_eq!(MODEL.preset_format(), "cody-kick-preset");
         assert_eq!(MODEL.preset_version(), 1);
@@ -131,6 +149,8 @@ mod tests {
             let defaults = Preset::capture(MODEL, Factory::Default.name(lang), &|index| {
                 Param::from_index(index).map_or(0.0, |param| param.spec().default)
             });
+            // Its curves are the defaults as well.
+            assert_eq!(presets.first().map(Preset::curves), Some(defaults.curves()));
             assert_eq!(presets.first(), Some(&defaults));
             for (shared, preset) in presets.into_iter().zip(Factory::ALL) {
                 assert_eq!(shared, factory::preset(preset, lang));

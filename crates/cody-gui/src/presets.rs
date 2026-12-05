@@ -7,7 +7,7 @@ use std::time::{SystemTime, UNIX_EPOCH};
 
 use cody_model::i18n::{Message, Window};
 use cody_model::preset::Preset;
-use cody_model::random::randomize;
+use cody_model::random::randomize_with_curves;
 use nice_plug::prelude::ParamSetter;
 
 use crate::Host;
@@ -34,7 +34,8 @@ impl Presets {
     }
 }
 
-/// Sets the parameters to a preset's values, each as one gesture, and shows its name.
+/// Sets the parameters to a preset's values, each as one gesture, and the curves to its curves,
+/// and shows its name.
 pub fn apply(setter: &ParamSetter, host: &dyn Host, preset: &Preset) {
     for (index, value) in preset.values(host.model()) {
         if let Some(float) = host.float(index) {
@@ -56,12 +57,17 @@ pub fn apply(setter: &ParamSetter, host: &dyn Host, preset: &Preset) {
             setter.end_set_parameter(choice);
         }
     }
+    for (index, curve) in preset.curves().iter().enumerate() {
+        host.set_curve(index, curve);
+    }
     preset.name().clone_into(
         &mut host
             .preset_name()
             .write()
             .unwrap_or_else(PoisonError::into_inner),
     );
+    // The name and the curves are no parameters: the host learns of them so.
+    setter.mark_state_dirty();
 }
 
 /// Shows the presets in a row.
@@ -112,7 +118,8 @@ pub fn show(ui: &mut egui::Ui, setter: &ParamSetter, host: &dyn Host, presets: &
             .clicked()
         {
             presets.message = None;
-            let preset = Preset::capture(model, &name, &|index| host.value(index));
+            let preset = Preset::capture(model, &name, &|index| host.value(index))
+                .with_curves(model, &|index| host.curve(index));
             presets
                 .dialog
                 .save(lang, model.name(), preset.name(), preset.to_json(model));
@@ -123,10 +130,11 @@ pub fn show(ui: &mut egui::Ui, setter: &ParamSetter, host: &dyn Host, presets: &
             let seed = SystemTime::now()
                 .duration_since(UNIX_EPOCH)
                 .map_or(1, |since| since.subsec_nanos());
-            let preset = randomize(
+            let preset = randomize_with_curves(
                 model,
                 Window::RandomName.get(lang),
                 &|index| host.value(index),
+                &|index| host.curve(index),
                 &host.locks(),
                 seed,
             );

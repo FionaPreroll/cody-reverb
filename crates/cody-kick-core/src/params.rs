@@ -2,6 +2,10 @@
 //! save projects by and which never changes, its range, default, unit and scale. The plugin builds
 //! its host parameters from it, and the core clamps what it gets to these ranges.
 //!
+//! Beside them, the kick's two curves, its pitch and its level ([`Shape`]), each with its spec
+//! (`cody_model::curve`): no host parameters, but points that the window adds, moves and removes,
+//! which the project and presets save.
+//!
 //! ```
 //! use cody_kick_core::i18n::{Lang, Param};
 //!
@@ -13,6 +17,8 @@
 
 use core::marker::PhantomData;
 
+use cody_dsp::curve::Point;
+pub use cody_model::curve::CurveSpec;
 pub use cody_model::spec::{Choices, Scale, Spec, Unit};
 
 use crate::i18n::{Choice, Lang, Param, PunchKind, Wave};
@@ -90,7 +96,7 @@ impl Param {
     #[must_use]
     #[expect(
         clippy::too_many_lines,
-        reason = "a line or two for each of 56 parameters"
+        reason = "a line or two for each of 36 parameters"
     )]
     pub const fn spec(self) -> Spec {
         use Scale::{Linear, Logarithmic};
@@ -100,75 +106,6 @@ impl Param {
             Self::Tune => spec("tune", -24.0, 24.0, 0.0, Unit::Semitones, Linear),
             Self::Velocity => spec("velocity", 0.0, 1.0, 0.5, Unit::Percent, Linear),
             Self::Wave => spec("wave", 0.0, last::<Wave>(), 0.0, WAVE, Linear),
-            Self::PitchStart => spec("pitch_start", 0.0, 72.0, 48.0, Unit::Semitones, Linear),
-            Self::Point1Time => spec(
-                "pitch_1_time",
-                0.1,
-                2_000.0,
-                3.0,
-                Unit::Milliseconds,
-                Logarithmic,
-            ),
-            Self::Point1Pitch => spec("pitch_1_value", -12.0, 72.0, 30.0, Unit::Semitones, Linear),
-            Self::Point1Bend => bend("pitch_1_bend", 0.5),
-            Self::Point2Time => spec(
-                "pitch_2_time",
-                0.1,
-                2_000.0,
-                12.0,
-                Unit::Milliseconds,
-                Logarithmic,
-            ),
-            Self::Point2Pitch => spec("pitch_2_value", -12.0, 72.0, 18.0, Unit::Semitones, Linear),
-            Self::Point2Bend => bend("pitch_2_bend", 0.4),
-            Self::Point3Time => spec(
-                "pitch_3_time",
-                0.1,
-                2_000.0,
-                30.0,
-                Unit::Milliseconds,
-                Logarithmic,
-            ),
-            Self::Point3Pitch => spec("pitch_3_value", -12.0, 72.0, 9.0, Unit::Semitones, Linear),
-            Self::Point3Bend => bend("pitch_3_bend", 0.3),
-            Self::Point4Time => spec(
-                "pitch_4_time",
-                0.1,
-                2_000.0,
-                60.0,
-                Unit::Milliseconds,
-                Logarithmic,
-            ),
-            Self::Point4Pitch => spec("pitch_4_value", -12.0, 72.0, 3.0, Unit::Semitones, Linear),
-            Self::Point4Bend => bend("pitch_4_bend", 0.2),
-            Self::Point5Time => spec(
-                "pitch_5_time",
-                0.1,
-                2_000.0,
-                120.0,
-                Unit::Milliseconds,
-                Logarithmic,
-            ),
-            Self::Point5Pitch => spec("pitch_5_value", -12.0, 72.0, 0.0, Unit::Semitones, Linear),
-            Self::Point5Bend => bend("pitch_5_bend", 0.2),
-            Self::Attack => spec(
-                "amp_attack",
-                0.05,
-                50.0,
-                0.5,
-                Unit::Milliseconds,
-                Logarithmic,
-            ),
-            Self::Hold => spec("amp_hold", 0.0, 2_000.0, 150.0, Unit::Milliseconds, Linear),
-            Self::Decay => spec(
-                "amp_decay",
-                10.0,
-                5_000.0,
-                400.0,
-                Unit::Milliseconds,
-                Logarithmic,
-            ),
-            Self::DecayBend => bend("amp_bend", 0.3),
             Self::Punch => spec("punch", 0.0, last::<PunchKind>(), 0.0, PUNCH, Linear),
             Self::PunchLevel => spec("punch_level", 0.0, 1.0, 0.4, Unit::Percent, Linear),
             Self::PunchDecay => spec(
@@ -274,11 +211,96 @@ impl Param {
     }
 }
 
+/// A point of a curve's spec, in milliseconds.
+const fn point(ms: f32, value: f32, bend: f32) -> Point {
+    Point {
+        seconds: ms / 1_000.0,
+        value,
+        bend,
+    }
+}
+
+/// The default pitch curve's points: down from 48 semitones into the tail within 225 ms.
+const PITCH_POINTS: [Point; 5] = [
+    point(3.0, 30.0, 0.5),
+    point(12.0, 18.0, 0.4),
+    point(30.0, 9.0, 0.3),
+    point(60.0, 3.0, 0.2),
+    point(120.0, 0.0, 0.2),
+];
+
+/// The default level curve's points: an attack of 0.5 ms, a hold of 150 ms and a decay of 400 ms.
+const LEVEL_POINTS: [Point; 3] = [
+    point(0.5, 1.0, 0.0),
+    point(150.0, 1.0, 0.0),
+    point(400.0, 0.0, 0.3),
+];
+
+/// The kick's curves beside its parameters, by their index in [`CURVES`].
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum Shape {
+    /// The pitch, in semitones above the tail, whose note the key struck gives: from the start
+    /// through the points into the tail, whose pitch is that of the last point.
+    Pitch,
+    /// The level, from 0 to 1: up from silence and down to silence, which ends the kick.
+    Level,
+}
+
+impl Shape {
+    /// All curves, in their order.
+    pub const ALL: [Self; 2] = [Self::Pitch, Self::Level];
+
+    /// The curve's index in [`CURVES`], by which the shared presets, the randomizer and the
+    /// window know it.
+    #[must_use]
+    pub const fn index(self) -> usize {
+        self as usize
+    }
+
+    /// The curve's spec: its ID, the ranges of its values and times, and its default.
+    #[must_use]
+    pub const fn spec(self) -> CurveSpec {
+        match self {
+            Self::Pitch => CurveSpec {
+                id: "pitch",
+                min: -12.0,
+                max: 72.0,
+                unit: Unit::Semitones,
+                step: 12.0,
+                fixed_start: None,
+                fixed_end: None,
+                min_seconds: 0.000_1,
+                max_seconds: 2.0,
+                min_points: 1,
+                start: 48.0,
+                points: &PITCH_POINTS,
+            },
+            Self::Level => CurveSpec {
+                id: "level",
+                min: 0.0,
+                max: 1.0,
+                unit: Unit::Percent,
+                step: 0.25,
+                fixed_start: Some(0.0),
+                fixed_end: Some(0.0),
+                min_seconds: 0.000_05,
+                max_seconds: 5.0,
+                min_points: 2,
+                start: 0.0,
+                points: &LEVEL_POINTS,
+            },
+        }
+    }
+}
+
+/// The specs of the kick's curves, by their indices, see [`Shape`].
+pub const CURVES: [CurveSpec; 2] = [Shape::Pitch.spec(), Shape::Level.spec()];
+
 #[cfg(test)]
 mod tests {
     use std::collections::HashSet;
 
-    use super::{PUNCH, Param, Scale, Unit, WAVE};
+    use super::{CURVES, PUNCH, Param, Scale, Shape, Unit, WAVE};
     use crate::i18n::{Choice, Lang, PunchKind, Wave};
 
     #[test]
@@ -332,10 +354,10 @@ mod tests {
     #[test]
     fn values_as_text_in_both_languages() {
         let cases = [
-            (Param::PitchStart, 48.0, "48.0 st", "48,0 HT"),
-            (Param::Point1Time, 3.0, "3.00 ms", "3,00 ms"),
-            (Param::Point2Bend, -0.5, "-50%", "-50\u{a0}%"),
-            (Param::Decay, 400.0, "400 ms", "400 ms"),
+            (Param::ReversePitch, 12.0, "12.0 st", "12,0 HT"),
+            (Param::PunchDecay, 3.0, "3.00 ms", "3,00 ms"),
+            (Param::ReverseBend, -0.5, "-50%", "-50\u{a0}%"),
+            (Param::PunchDecay, 40.0, "40.0 ms", "40,0 ms"),
             (Param::PunchTone, 3_000.0, "3.00 kHz", "3,00 kHz"),
             (Param::Stage1Drive, 18.0, "18.0 dB", "18,0 dB"),
             (Param::Reverse, 1.0, "On", "An"),
@@ -344,5 +366,23 @@ mod tests {
             assert_eq!(param.spec().format(value, Lang::En), en);
             assert_eq!(param.spec().format(value, Lang::De), de);
         }
+    }
+
+    #[test]
+    fn the_curves_start_within_their_specs() {
+        // The points of the defaults are in milliseconds.
+        assert!((super::point(2.0, 1.0, 0.0).seconds - 0.002).abs() < 1e-9);
+        let ids: HashSet<&str> = CURVES.iter().map(|spec| spec.id).collect();
+        assert_eq!(ids.len(), CURVES.len());
+        for (index, shape) in Shape::ALL.into_iter().enumerate() {
+            assert_eq!(shape.index(), index);
+            let spec = shape.spec();
+            assert_eq!(spec.clamp(&spec.default_curve()), spec.default_curve());
+            assert_eq!(spec.default_curve().points().len(), spec.points.len());
+        }
+        // The level starts and ends in silence.
+        let level = Shape::Level.spec().default_curve();
+        assert!(level.value_at(0.0).abs() < 1e-6);
+        assert!(level.value_at(level.length()).abs() < 1e-6);
     }
 }

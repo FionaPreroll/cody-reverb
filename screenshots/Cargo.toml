@@ -20,7 +20,7 @@ cody-cut = { path = "../crates/cody-cut" }
 cody-kick = { path = "../crates/cody-kick" }
 cody-reverb = { path = "../crates/cody-reverb" }
 # The rev of the workspace's Cargo.toml, with nice-plug's host for standalone plugins.
-nice-plug = { git = "https://github.com/FionaPreroll/nih-plug.git", rev = "a0d8ab42a49e7292dd4cb8635f4bfac7876e413f", default-features = false, features = ["standalone"] }
+nice-plug = { git = "https://github.com/FionaPreroll/nih-plug.git", rev = "6587972d3c5fafa9d3a32a1cb6a5e79279c96f37", default-features = false, features = ["standalone"] }
 
 # A workspace of its own, so the Cargo.lock of Cody Reverb stays free of the standalone program's
 # dependencies (cpal, jack, midir, clap).

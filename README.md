@@ -119,23 +119,24 @@ The window has two tabs, **Cuts** and **Effects**, and both show the cut plan of
 
 ## Cody Kick
 
-Cody Kick is a kick drum synthesizer for hardstyle, rawstyle, techno and drum and bass, an instrument played by MIDI notes. Each note strikes a kick: an oscillator whose pitch falls along a curve from its start through five points into the tail, whose note is the key struck, so the kick follows the key of the song; a punch on top, a click or noise; up to four stages of distortion in series; and, if you like, a reverse bass that swells after each kick into the next beat, in the DAW's tempo, and that the kick ducks. A new kick cuts the one before, without a click. It has no latency and sounds the same at every sample rate from 44.1 to 192 kHz.
+Cody Kick is a kick drum synthesizer for hardstyle, rawstyle, techno and drum and bass, an instrument played by MIDI notes. Each note strikes a kick: an oscillator whose pitch falls along a curve into the tail, whose note is the key struck, so the kick follows the key of the song, and whose level follows a second curve; a punch on top, a click or noise; up to four stages of distortion in series; and, if you like, a reverse bass that swells after each kick into the next beat, in the DAW's tempo, and that the kick ducks. A new kick cuts the one before, without a click. It has no latency and sounds the same at every sample rate from 44.1 to 192 kHz.
 
 ### The window
 
-The window has three tabs. **Kick** and **Curve** show the pitch curve over the level: drag a circle to move a point, its time to the side and its pitch up and down, drag a diamond to bend the way to it, and double-click either to reset it. The time runs on a square-root scale, so the first milliseconds, where the pitch falls fastest, get room. **Kick** holds the tone, the level, the punch and the reverse bass; **Load sample…** under the punch picks a WAV file for the punch, 8 to 32 bits or 32-bit floats at 8 to 384 kHz, of which the first two seconds play, mixed to one channel. The project remembers where the file is and loads it again; if it is gone, the punch stays silent until you load it anew. **Curve** holds the points of the curve in a table, and **Distortion** the four stages. It has seven factory presets, from Euphoric and Rawstyle to Boom; preset files and the randomizer work as described in [Presets and the randomizer](#presets-and-the-randomizer), and the randomizer also leaves the tuning, the velocity, the pitch of the tail and of the reverse bass, the output level and the bypass alone.
+The window has three tabs. **Kick** and **Curve** show the pitch or the level curve over the other; **Pitch** and **Level** above it switch between them, and the box beside them keeps the curve from the randomizer. Drag a circle to move a point, its time to the side and its value up and down, drag a diamond to bend the way to it, and double-click a diamond to straighten it. Double-click the curve to add a point there, up to 32, and double-click a point to remove it; right-click to reset the curve. The level starts and ends in silence, and the kick ends where its level does. The time runs on a square-root scale, so the first milliseconds, where the pitch falls fastest, get room. The curves aren't parameters the DAW automates; the project and the presets save them. **Kick** holds the tone, the punch and the reverse bass; **Load sample…** under the punch picks a WAV file for the punch, 8 to 32 bits or 32-bit floats at 8 to 384 kHz, of which the first two seconds play, mixed to one channel. The project remembers where the file is and loads it again; if it is gone, the punch stays silent until you load it anew. **Curve** holds the points of both curves in tables, to drag or type, and **Distortion** the four stages. It has seven factory presets, from Euphoric and Rawstyle to Boom; preset files and the randomizer work as described in [Presets and the randomizer](#presets-and-the-randomizer), and the randomizer also draws both curves, leaves the tuning, the velocity, the pitch of the tail and of the reverse bass, the output level and the bypass alone.
 
-### Parameters
+### Curves and parameters
+
+| Curve | Range | What it does |
+|---|---|---|
+| Pitch | −12 to 72 semitones, 0.1 to 2000 ms between points | The pitch, in semitones above the tail; the last point is where it ends. A positive bend falls fast first, as a drum's pitch does |
+| Level | 0 to 100 %, 0.05 to 5000 ms between points | The level, from silence back to silence, where the kick ends |
 
 | Parameter | Range | What it does |
 |---|---|---|
 | Tune | −24 to +24 semitones | Moves the tail from the key struck |
 | Wave | Sine, Triangle, Saw, Square | The oscillator's wave, without aliasing |
 | Velocity | 0 to 100 % | How much softer a softly struck key plays |
-| Start pitch, Point 1 to 5 pitch | 0 to 72, −12 to 72 semitones | The pitch curve, in semitones above the tail; point 5 is where it ends |
-| Point 1 to 5 time | 0.1 to 2000 ms | The time from the point before |
-| Point 1 to 5 bend | −100 to 100 % | The way from the point before: positive falls fast first, as a drum's pitch does |
-| Attack, Hold, Decay, Decay bend | 0.05 to 50 ms, 0 to 2000 ms, 10 to 5000 ms, −100 to 100 % | The level: up, held, and down to silence |
 | Punch, Punch level, Punch decay, Punch tone | Click, Noise, Sample; 0 to 100 %, 1 to 100 ms, 200 Hz to 16 kHz | The punch on top: a short tone or a band of noise at the tone's frequency, which falls in the decay, or the sample you load, at its own pitch and length |
 | Punch distorted | on, off | Sends the punch through the distortion, or past it |
 | Stage 1 to 4, drive, hardness, low cut, high cut | on, off; 0 to 36 dB, 0 to 100 %, 20 Hz to 2 kHz, 1 to 20 kHz | Each stage of the distortion, from soft to hard, with a low cut before and a high cut after it, oversampled four times |

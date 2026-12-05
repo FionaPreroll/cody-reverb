@@ -33,6 +33,16 @@ pub fn saved_locks(data: &[u8]) {
     assert_eq!(serde_json::from_slice::<Locks>(&json).ok(), Some(locks));
 }
 
+/// The JSON of the curves in the plugin's saved state: the shared checks of
+/// [`cody_model::fuzz::saved_curves`] for Cody Kick's curves.
+///
+/// # Panics
+///
+/// If one of these checks fails, which is what the fuzz target looks for.
+pub fn saved_curves(data: &[u8]) {
+    cody_model::fuzz::saved_curves(MODEL, data);
+}
+
 /// The bytes of a sample's WAV file.
 ///
 /// Checks beyond not crashing: a sample that is read has at least one frame and at most
@@ -70,7 +80,7 @@ mod tests {
             b"\xff\xfe",
             b"{}",
             br#"{"format":"cody-kick-preset","version":1}"#,
-            br#"{"format":"cody-kick-preset","version":1,"name":"\u0000x","values":{"amp_decay":1e39,"wave":-1e39,"x":0}}"#,
+            br#"{"format":"cody-kick-preset","version":1,"name":"\u0000x","values":{"punch_decay":1e39,"wave":-1e39,"x":0},"curves":{"level":{"start":1,"points":[[1e9,2,-3]]}}}"#,
             br#"{"format":"cody-kick-preset","version":7,"values":{}}"#,
             factory.as_bytes(),
         ];
@@ -122,12 +132,28 @@ mod tests {
         let inputs: [&[u8]; 5] = [
             b"",
             b"[]",
-            br#"["amp_decay","amp_decay","nonsense",7]"#,
-            br#"["amp_decay","wave","rb_on"]"#,
+            br#"["punch_decay","punch_decay","nonsense",7]"#,
+            br#"["punch_decay","wave","rb_on","pitch","level"]"#,
             b"{\"a\":1}",
         ];
         for input in inputs {
             super::saved_locks(input);
+        }
+    }
+
+    #[test]
+    fn saved_curves_smoke_test() {
+        let rawstyle = crate::factory::curves(crate::i18n::Factory::Rawstyle);
+        let saved = cody_model::curve::save(&crate::params::CURVES, &rawstyle);
+        let saved = serde_json::to_vec(&saved).unwrap();
+        let inputs: [&[u8]; 4] = [
+            b"",
+            b"{}",
+            br#"{"pitch":{"start":-1e39,"points":[[0,1e9,7]]},"level":{"start":1,"points":[[1,1,1]]}}"#,
+            &saved,
+        ];
+        for input in inputs {
+            super::saved_curves(input);
         }
     }
 }

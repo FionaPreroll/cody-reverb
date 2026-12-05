@@ -10,6 +10,7 @@ publish.workspace = true
 # Of the workspace only the shared crates, never a plugin's core: each plugin hands its parameter
 # table to the macro params!, see src/lib.rs. make lint checks it.
 [dependencies]
+cody-dsp.workspace = true
 cody-model.workspace = true
 nice-plug.workspace = true
 nice-plug-egui.workspace = true
