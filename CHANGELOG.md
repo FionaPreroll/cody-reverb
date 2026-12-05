@@ -28,3 +28,7 @@ All changes users of the Cody Sound Suite, Cody Reverb, Cody Cut and Cody Kick, 
 - Cody Kick's reverse bass, which swells after each kick into the next beat in the DAW's tempo and which the kick ducks.
 - Cody Kick's punch can be a sample: load a WAV file of 8 to 32 bits or 32-bit floats, which plays at its own pitch and length; the project remembers where the file is and loads it again.
 - Cody Kick's window draws the pitch curve over the level: drag its points and bend the ways between them with the mouse; in three tabs, Kick, Curve and Distortion, with seven factory presets, preset files and the randomizer.
+
+### Fixed
+
+- On macOS, the preset list and other menus open at once and the window's animations play smoothly; before, they waited for the next movement of the mouse.
