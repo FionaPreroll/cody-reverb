@@ -558,6 +558,28 @@ dependencies = [
 ]
 
 [[package]]
+name = "cody-kick"
+version = "0.1.0"
+dependencies = [
+ "cody-dsp",
+ "cody-glue",
+ "cody-gui",
+ "cody-kick-core",
+ "nih_plug",
+ "nih_plug_egui",
+]
+
+[[package]]
+name = "cody-kick-core"
+version = "0.1.0"
+dependencies = [
+ "cody-dsp",
+ "cody-model",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "cody-model"
 version = "0.1.0"
 dependencies = [
@@ -592,6 +614,7 @@ name = "cody-reverb-screenshots"
 version = "0.0.0"
 dependencies = [
  "cody-cut",
+ "cody-kick",
  "cody-reverb",
  "nih_plug",
 ]

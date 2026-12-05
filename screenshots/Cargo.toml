@@ -6,13 +6,18 @@ edition = "2024"
 license = "GPL-3.0-only"
 publish = false
 
-# Cody Reverb is src/main.rs, Cody Cut the program below.
+# Cody Reverb is src/main.rs, Cody Cut and Cody Kick the programs below.
 [[bin]]
 name = "cody-cut-screenshots"
 path = "src/cut.rs"
 
+[[bin]]
+name = "cody-kick-screenshots"
+path = "src/kick.rs"
+
 [dependencies]
 cody-cut = { path = "../crates/cody-cut" }
+cody-kick = { path = "../crates/cody-kick" }
 cody-reverb = { path = "../crates/cody-reverb" }
 # The rev of the workspace's Cargo.toml; [patch] below replaces it with the copy that
 # utils/screenshots.sh makes of it.

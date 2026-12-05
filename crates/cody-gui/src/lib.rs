@@ -1,8 +1,9 @@
 //! The parts of the window that the plugins of the suite share, drawn with egui through
 //! nih-plug's adapter: the look (`theme`); the frame of the window with the header, the tabs, the
 //! presets and the about window (`window`); the presets with the dialog for their files
-//! (`presets`, `browse`); the about window (`about`); and the rows of parameters with their locks
-//! and the curves of EQs (`widgets`).
+//! (`presets`, `browse`); the about window (`about`); the rows and tables of parameters with their
+//! locks and the curves of EQs (`widgets`); and an editor that drags the points of curves
+//! (`curve_editor`).
 //!
 //! A plugin hands its parameters over through the trait [`Host`] of `cody-glue`, by their indices
 //! in its model (`cody_model::model::Model`), and draws its tabs itself. The crate knows no
@@ -17,6 +18,7 @@ pub use cody_glue::Host;
 
 pub mod about;
 pub mod browse;
+pub mod curve_editor;
 pub mod presets;
 pub mod theme;
 pub mod widgets;

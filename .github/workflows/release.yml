@@ -37,8 +37,8 @@ env:
   # with the new checksums.
   PLUGINVAL_VERSION: "v1.0.4"
   # The packages of the plugins and the names of their bundles, see bundler.toml.
-  PACKAGES: "-p cody-reverb -p cody-cut"
-  BUNDLES: "CodyReverb CodyCut"
+  PACKAGES: "-p cody-reverb -p cody-cut -p cody-kick"
+  BUNDLES: "CodyReverb CodyCut CodyKick"
 jobs:
   build:
     name: Bundle and check (${{ matrix.name }})
@@ -233,7 +233,7 @@ jobs:
           | macOS, Intel and Apple silicon | \`cody-reverb-macos-universal.zip\` |
           | Linux, x86_64 | \`cody-reverb-linux-x86_64.zip\` |
 
-          Each archive holds the plugins as \`CodyReverb.vst3\`, \`CodyReverb.clap\`, \`CodyCut.vst3\` and \`CodyCut.clap\`, with the README, the changelog and the license. See [Installing]($GITHUB_SERVER_URL/$GH_REPO#installing) in the README for where they go.
+          Each archive holds the plugins as \`CodyReverb.vst3\`, \`CodyReverb.clap\`, \`CodyCut.vst3\`, \`CodyCut.clap\`, \`CodyKick.vst3\` and \`CodyKick.clap\`, with the README, the changelog and the license. See [Installing]($GITHUB_SERVER_URL/$GH_REPO#installing) in the README for where they go.
 
           To check a download, compare its checksum, and verify with the [GitHub CLI](https://cli.github.com) that this repository's workflow built it:
 

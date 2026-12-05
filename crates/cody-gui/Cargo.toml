@@ -1,6 +1,6 @@
 [package]
 name = "cody-gui"
-description = "The parts of the window that the plugins of the Cody suite share: its look, the presets with the dialog for their files, the rows of parameters with their locks, the curves of EQs and the about window."
+description = "The parts of the window that the plugins of the Cody suite share: its look, the presets with the dialog for their files, the rows of parameters with their locks, the curves of EQs, an editor of curves and the about window."
 version.workspace = true
 edition.workspace = true
 license.workspace = true

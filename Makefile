@@ -22,7 +22,8 @@
 #       Runs all checks of a change.
 #
 #   make bundle
-#       Writes CodyReverb.vst3, CodyReverb.clap, CodyCut.vst3 and CodyCut.clap to target/bundled.
+#       Writes CodyReverb.vst3, CodyReverb.clap, CodyCut.vst3, CodyCut.clap, CodyKick.vst3 and
+#       CodyKick.clap to target/bundled.
 #
 #   make fuzz FUZZ_SECONDS=600
 #       Runs each fuzz target for ten minutes.
@@ -46,7 +47,7 @@ SHARED = cody-dsp|cody-model
 CORES = cody-dsp cody-model cody-reverb-core cody-cut-core cody-kick-core
 
 # The plugins of the suite, as cargo xtask bundles them, see bundler.toml.
-PLUGINS = cody-reverb cody-cut
+PLUGINS = cody-reverb cody-cut cody-kick
 
 # The shared crates that translate between nih-plug and a plugin's model, and draw the parts of
 # the window that the plugins share: they may use nih-plug and egui but, of the workspace's
