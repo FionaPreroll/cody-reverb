@@ -1,0 +1,980 @@
+//! Cody Kick's engine: a kick drum, struck by MIDI notes, one at a time, and a reverse bass that
+//! swells into the beat after each kick.
+//!
+//! - **Kick:** an oscillator (`cody_dsp::osc`) whose pitch follows the pitch curve from the start
+//!   pitch through five points to the tail, whose note is the key struck, moved by the tuning; and
+//!   whose level follows attack, hold and decay (`cody_dsp::curve`). A softly struck key plays
+//!   softer by the velocity's share. A new kick cuts the one before, which fades out over
+//!   [`CUT_SECONDS`], so the two don't click; note-offs don't end a kick.
+//! - **Punch:** a click, a short tone at the punch's frequency, or noise in a band around it,
+//!   which falls by 60 dB in the punch's decay; past the distortion, or through it.
+//! - **Distortion:** up to four stages in series, each the suite's distortion
+//!   (`cody_dsp::effects::distortion`), with its drive, hardness, a low cut before and a high cut
+//!   after, at four times the sample rate and with antiderivative antialiasing.
+//! - **Reverse bass:** after each kick, a tone at the tail's pitch swells from a share of a beat
+//!   before the next beat into it, in the host's tempo, as a reversed tail does, and ends there in
+//!   [`CUT_SECONDS`]; the next kick cuts it as well. It goes through its own channel of the same
+//!   stages of distortion, so it sounds like the tail without mixing with it before, and the kick
+//!   lowers it by the ducking while it sounds.
+//!
+//! Every time is in seconds or beats of the host's tempo, every frequency in Hz, so the kick sounds
+//! the same at every sample rate.
+//!
+//! ```
+//! use cody_dsp::time::{Note, Transport};
+//! use cody_kick_core::engine::Engine;
+//!
+//! let mut engine = Engine::new(48_000.0);
+//! engine.set_params(&|param| param.spec().default);
+//! let mut left = vec![0.0; 4_800];
+//! let mut right = vec![0.0; 4_800];
+//! let strike = Note { at: 0, key: 36, velocity: 1.0, on: true };
+//! let mut channels = [left.as_mut_slice(), right.as_mut_slice()];
+//! engine.process(&mut channels, &Transport::STOPPED, &[strike]);
+//! assert!(left.iter().any(|x| x.abs() > 0.1));
+//! assert_eq!(left, right);
+//! ```
+
+use cody_dsp::curve::{self, Point};
+use cody_dsp::effects::Effect;
+use cody_dsp::effects::distortion::{self, Distortion};
+use cody_dsp::filter::Pass;
+use cody_dsp::gain::{Ramp, db_to_gain, ramp_samples};
+use cody_dsp::lfo::Rng;
+use cody_dsp::osc::{self, Oscillator};
+use cody_dsp::time::{MAX_TEMPO, MIN_TEMPO, Note, Transport, key_frequency, semitone_ratio};
+use cody_dsp::{capacity, samples};
+
+use crate::i18n::{Choice, Param, PunchKind, Wave};
+
+/// How long a kick fades out when the next one cuts it, and the reverse bass at its end, in
+/// seconds.
+pub const CUT_SECONDS: f32 = 0.003;
+
+/// How far the punch falls in its decay, 60 dB, as a natural logarithm: ln 1000.
+const DECAY_LOG: f32 = 6.907_755;
+
+/// The seed of the punch's noise: the same noise for every kick, so each sounds the same.
+const NOISE_SEED: u32 = 0x6b69_636b;
+
+/// The tempo without a host that tells one, in beats per minute.
+const DEFAULT_TEMPO: f64 = 120.0;
+
+/// The oscillator's wave of the parameter's.
+const fn wave(wave: Wave) -> osc::Wave {
+    match wave {
+        Wave::Sine => osc::Wave::Sine,
+        Wave::Triangle => osc::Wave::Triangle,
+        Wave::Saw => osc::Wave::Saw,
+        Wave::Square => osc::Wave::Square,
+    }
+}
+
+/// What the engine reads of the parameters, in seconds, Hz, semitones and factors; also what the
+/// window draws of the curves.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Settings {
+    /// Semitones the tail moves from the key struck.
+    pub tune: f32,
+    /// How much softer a softly struck key plays, from 0 to 1.
+    pub velocity: f32,
+    /// The oscillator's wave.
+    pub wave: osc::Wave,
+    /// The pitch at the start, in semitones above the tail.
+    pub pitch_start: f32,
+    /// The points of the pitch curve, in semitones above the tail.
+    pub pitch: [Point; 5],
+    /// The level: up in the attack, held, and down to silence in the decay.
+    pub amp: [Point; 3],
+    /// What the punch is.
+    pub punch: PunchKind,
+    /// The punch's level, from 0 to 1.
+    pub punch_level: f32,
+    /// The time the punch takes to fall by 60 dB, in seconds.
+    pub punch_decay: f32,
+    /// The punch's frequency, in Hz.
+    pub punch_tone: f32,
+    /// Whether the punch goes through the distortion.
+    pub punch_distorted: bool,
+    /// The stages of the distortion.
+    pub stages: [distortion::Settings; 4],
+    /// Whether the reverse bass plays.
+    pub reverse: bool,
+    /// The reverse bass's level, from 0 to 1.
+    pub reverse_level: f32,
+    /// How long the reverse bass swells, in beats.
+    pub reverse_length: f32,
+    /// The reverse bass's pitch, in semitones from the tail.
+    pub reverse_pitch: f32,
+    /// The bend of its swell, see `cody_dsp::curve::bend`.
+    pub reverse_bend: f32,
+    /// How much the kick's level lowers it, from 0 to 1.
+    pub reverse_duck: f32,
+    /// The output level, as a factor.
+    pub output: f32,
+    /// Whether the plugin is silent.
+    pub bypass: bool,
+}
+
+impl Default for Settings {
+    fn default() -> Self {
+        Self::from_params(&|param| param.spec().default)
+    }
+}
+
+impl Settings {
+    /// The settings of the parameters' values, which are clamped to their ranges, NaN to their
+    /// defaults.
+    #[must_use]
+    pub fn from_params(value: &dyn Fn(Param) -> f32) -> Self {
+        use Param::{
+            Attack, Bypass, Decay, DecayBend, Hold, Output, PitchStart, Punch, PunchDecay,
+            PunchDistorted, PunchLevel, PunchTone, Reverse, ReverseBend, ReverseDuck,
+            ReverseLength, ReverseLevel, ReversePitch, Tune, Velocity,
+        };
+        let get = |param: Param| param.spec().clamp(value(param));
+        let seconds = |param: Param| get(param) / 1_000.0;
+        let switch = |param: Param| get(param) >= 0.5;
+        let point = |[time, pitch, bend]: [Param; 3]| Point {
+            seconds: seconds(time),
+            value: get(pitch),
+            bend: get(bend),
+        };
+        let stage = |[on, drive, hardness, low, high]: [Param; 5]| distortion::Settings {
+            on: switch(on),
+            mix: 1.0,
+            drive: get(drive),
+            hardness: get(hardness),
+            low_cut: get(low),
+            high_cut: get(high),
+        };
+        Self {
+            tune: get(Tune),
+            velocity: get(Velocity),
+            wave: wave(Wave::from_value(get(Param::Wave))),
+            pitch_start: get(PitchStart),
+            pitch: Param::POINTS.map(point),
+            amp: [
+                Point {
+                    seconds: seconds(Attack),
+                    value: 1.0,
+                    bend: 0.0,
+                },
+                Point {
+                    seconds: seconds(Hold),
+                    value: 1.0,
+                    bend: 0.0,
+                },
+                Point {
+                    seconds: seconds(Decay),
+                    value: 0.0,
+                    bend: get(DecayBend),
+                },
+            ],
+            punch: PunchKind::from_value(get(Punch)),
+            punch_level: get(PunchLevel),
+            punch_decay: seconds(PunchDecay),
+            punch_tone: get(PunchTone),
+            punch_distorted: switch(PunchDistorted),
+            stages: Param::STAGES.map(stage),
+            reverse: switch(Reverse),
+            reverse_level: get(ReverseLevel),
+            reverse_length: get(ReverseLength),
+            reverse_pitch: get(ReversePitch),
+            reverse_bend: get(ReverseBend),
+            reverse_duck: get(ReverseDuck),
+            output: db_to_gain(get(Output)),
+            bypass: switch(Bypass),
+        }
+    }
+
+    /// How long a kick lasts, in seconds: until its level reaches silence.
+    #[must_use]
+    pub fn length(&self) -> f32 {
+        curve::length(&self.amp)
+    }
+}
+
+/// The seconds of a count of samples.
+fn seconds(samples: u32, sample_rate: f32) -> f32 {
+    #[expect(
+        clippy::cast_precision_loss,
+        reason = "seconds of a kick, far below 2^24"
+    )]
+    let samples = samples as f32;
+    samples / sample_rate
+}
+
+/// The body and tail of a kick.
+#[derive(Debug, Clone, Copy, PartialEq)]
+struct Voice {
+    osc: Oscillator,
+    /// Samples since it was struck.
+    age: u32,
+    /// The frequency of the tail, in Hz.
+    tail: f32,
+    /// The level of the velocity.
+    level: f32,
+    /// 1, and down to 0 once the next kick cuts it.
+    fade: Ramp,
+    sounding: bool,
+}
+
+impl Voice {
+    /// A voice that is silent, cut within `cut` samples.
+    fn silent(cut: u16) -> Self {
+        Self {
+            osc: Oscillator::new(),
+            age: 0,
+            tail: 0.0,
+            level: 0.0,
+            fade: Ramp::new(1.0, cut),
+            sounding: false,
+        }
+    }
+
+    /// Strikes a kick with a tail in Hz, at a level.
+    fn strike(&mut self, tail: f32, level: f32, cut: u16) {
+        *self = Self {
+            tail,
+            level,
+            sounding: true,
+            ..Self::silent(cut)
+        };
+    }
+
+    /// The next sample, and the level of the curve and the fade in it.
+    fn next(&mut self, settings: &Settings, sample_rate: f32) -> (f32, f32) {
+        if !self.sounding {
+            return (0.0, 0.0);
+        }
+        let time = seconds(self.age, sample_rate);
+        let envelope = curve::value_at(0.0, &settings.amp, time) * self.fade.next_value();
+        let pitch = curve::value_at(settings.pitch_start, &settings.pitch, time);
+        let frequency = self.tail * semitone_ratio(pitch);
+        let y = self.osc.next(settings.wave, frequency, sample_rate);
+        self.age = self.age.saturating_add(1);
+        self.sounding = time < settings.length() && self.fade.value() > 0.0;
+        (y * envelope * self.level, envelope)
+    }
+}
+
+/// The punch at the start of a kick.
+#[derive(Debug, Clone, PartialEq)]
+struct Punch {
+    osc: Oscillator,
+    rng: Rng,
+    /// The band of the noise.
+    high: Pass,
+    low: Pass,
+    /// Samples since it was struck.
+    age: u32,
+    /// The level of the velocity.
+    level: f32,
+    sounding: bool,
+}
+
+impl Punch {
+    fn new(sample_rate: f32) -> Self {
+        Self {
+            osc: Oscillator::new(),
+            rng: Rng::new(NOISE_SEED),
+            high: Pass::highpass(1_000.0, sample_rate),
+            low: Pass::lowpass(4_000.0, sample_rate),
+            age: 0,
+            level: 0.0,
+            sounding: false,
+        }
+    }
+
+    /// Strikes the punch at a level, with the band of its noise an octave around its frequency.
+    fn strike(&mut self, settings: &Settings, level: f32, sample_rate: f32) {
+        self.osc.reset();
+        self.rng = Rng::new(NOISE_SEED);
+        self.high.reset();
+        self.low.reset();
+        self.high.set_cutoff(settings.punch_tone / 2.0, sample_rate);
+        self.low.set_cutoff(settings.punch_tone * 2.0, sample_rate);
+        self.age = 0;
+        self.level = level;
+        self.sounding = true;
+    }
+
+    fn next(&mut self, settings: &Settings, sample_rate: f32) -> f32 {
+        if !self.sounding {
+            return 0.0;
+        }
+        let time = seconds(self.age, sample_rate);
+        let envelope = (-DECAY_LOG * time / settings.punch_decay).exp();
+        let y = match settings.punch {
+            PunchKind::Click => self
+                .osc
+                .next(osc::Wave::Sine, settings.punch_tone, sample_rate),
+            PunchKind::Noise => self.low.process(self.high.process(self.rng.next_bipolar())),
+            // Nothing until a sample is loaded.
+            PunchKind::Sample => 0.0,
+        };
+        self.age = self.age.saturating_add(1);
+        self.sounding = time < settings.punch_decay;
+        y * envelope * self.level * settings.punch_level
+    }
+}
+
+/// A swell of the reverse bass: when it starts, how long it lasts, its frequency and level.
+#[derive(Debug, Clone, Copy, PartialEq)]
+struct Swell {
+    /// Samples until it starts.
+    wait: u32,
+    /// Samples it swells.
+    length: u32,
+    frequency: f32,
+    level: f32,
+}
+
+/// The reverse bass.
+#[derive(Debug, Clone, Copy, PartialEq)]
+struct ReverseBass {
+    osc: Oscillator,
+    /// The swell to come.
+    queued: Option<Swell>,
+    /// The swell that plays.
+    swell: Swell,
+    /// Samples since it started.
+    age: u32,
+    /// 1, and down to 0 at its end or once cut.
+    fade: Ramp,
+    sounding: bool,
+}
+
+impl ReverseBass {
+    fn new(cut: u16) -> Self {
+        Self {
+            osc: Oscillator::new(),
+            queued: None,
+            swell: Swell {
+                wait: 0,
+                length: 1,
+                frequency: 0.0,
+                level: 0.0,
+            },
+            age: 0,
+            fade: Ramp::new(1.0, cut),
+            sounding: false,
+        }
+    }
+
+    /// After a kick: cuts the swell that plays, and queues the next, if the reverse bass is on, to
+    /// end a beat of `beat` samples after the kick.
+    fn strike(&mut self, settings: &Settings, frequency: f32, level: f32, beat: u32) {
+        self.fade.set_target(0.0);
+        #[expect(
+            clippy::cast_possible_truncation,
+            clippy::cast_sign_loss,
+            clippy::cast_precision_loss,
+            reason = "a share of a beat in samples, below the beat's"
+        )]
+        let length = ((settings.reverse_length * beat as f32).round() as u32).clamp(1, beat);
+        self.queued = settings.reverse.then_some(Swell {
+            wait: beat - length,
+            length,
+            frequency,
+            level,
+        });
+    }
+
+    /// The next sample, with the level of the kick that ducks it.
+    fn next(&mut self, settings: &Settings, kick: f32, sample_rate: f32, cut: u16) -> f32 {
+        if let Some(swell) = self.queued.take_if(|swell| swell.wait == 0) {
+            *self = Self {
+                swell,
+                sounding: true,
+                ..Self::new(cut)
+            };
+        }
+        self.queued = self.queued.map(|swell| Swell {
+            wait: swell.wait.saturating_sub(1),
+            ..swell
+        });
+        if !self.sounding {
+            return 0.0;
+        }
+        if self.age >= self.swell.length || !settings.reverse {
+            self.fade.set_target(0.0);
+        }
+        #[expect(clippy::cast_precision_loss, reason = "samples of a beat")]
+        let share = self.age as f32 / self.swell.length as f32;
+        let gain = curve::bend(share, settings.reverse_bend)
+            * self.fade.next_value()
+            * (1.0 - settings.reverse_duck * kick.clamp(0.0, 1.0))
+            * self.swell.level
+            * settings.reverse_level;
+        let y = self
+            .osc
+            .next(settings.wave, self.swell.frequency, sample_rate);
+        self.age = self.age.saturating_add(1);
+        self.sounding = self.fade.value() > 0.0;
+        y * gain
+    }
+
+    /// Whether it plays, or a swell is queued.
+    const fn is_busy(&self) -> bool {
+        self.sounding || self.queued.is_some()
+    }
+}
+
+/// The engine.
+#[derive(Debug, Clone)]
+pub struct Engine {
+    sample_rate: f32,
+    settings: Settings,
+    /// The kick that plays, and the one it cut, fading out.
+    voice: Voice,
+    fading: Voice,
+    punch: Punch,
+    reverse: ReverseBass,
+    stages: [Distortion; 4],
+    output: Ramp,
+    bypass: Ramp,
+    /// The samples of [`CUT_SECONDS`].
+    cut: u16,
+}
+
+impl Engine {
+    /// An engine at a sample rate in Hz, at the parameters' defaults. Allocates the filters of
+    /// the distortion, so make it outside the audio thread.
+    #[must_use]
+    pub fn new(sample_rate: f32) -> Self {
+        let cut = u16::try_from(capacity(samples(CUT_SECONDS, sample_rate))).unwrap_or(u16::MAX);
+        let ramp = ramp_samples(sample_rate);
+        let mut engine = Self {
+            sample_rate,
+            settings: Settings::default(),
+            voice: Voice::silent(cut),
+            fading: Voice::silent(cut),
+            punch: Punch::new(sample_rate),
+            reverse: ReverseBass::new(cut),
+            stages: core::array::from_fn(|_| Distortion::new(sample_rate)),
+            output: Ramp::new(1.0, ramp),
+            bypass: Ramp::new(0.0, ramp),
+            cut,
+        };
+        engine.apply();
+        engine.reset();
+        engine
+    }
+
+    /// Sets the parameters' values, which are clamped to their ranges; the levels and the
+    /// distortion move smoothly, the curves change from the next sample.
+    pub fn set_params(&mut self, value: &dyn Fn(Param) -> f32) {
+        self.settings = Settings::from_params(value);
+        self.apply();
+    }
+
+    /// Hands the settings to the stages and the levels.
+    fn apply(&mut self) {
+        for (stage, settings) in self.stages.iter_mut().zip(&self.settings.stages) {
+            stage.set(settings);
+        }
+        self.output.set_target(self.settings.output);
+        self.bypass
+            .set_target(if self.settings.bypass { 1.0 } else { 0.0 });
+    }
+
+    /// The settings it plays with.
+    #[must_use]
+    pub const fn settings(&self) -> &Settings {
+        &self.settings
+    }
+
+    /// Silences every kick, punch and reverse bass, e.g. when the host starts playback anew; the
+    /// levels jump to their targets.
+    pub fn reset(&mut self) {
+        self.voice = Voice::silent(self.cut);
+        self.fading = Voice::silent(self.cut);
+        self.punch = Punch::new(self.sample_rate);
+        self.reverse = ReverseBass::new(self.cut);
+        for stage in &mut self.stages {
+            stage.reset();
+        }
+        self.output.finish();
+        self.bypass.finish();
+    }
+
+    /// Whether anything still sounds or is to come: a kick, its punch or a reverse bass.
+    #[must_use]
+    pub const fn is_sounding(&self) -> bool {
+        self.voice.sounding || self.fading.sounding || self.punch.sounding || self.reverse.is_busy()
+    }
+
+    /// Fills a block of channels with the kick, the same in each, with the host's tempo and the
+    /// notes within the block, in the order they come. A note at or after the block's end strikes
+    /// at its end. Doesn't allocate.
+    pub fn process(&mut self, channels: &mut [&mut [f32]], transport: &Transport, notes: &[Note]) {
+        let tempo = if transport.tempo.is_nan() {
+            DEFAULT_TEMPO
+        } else {
+            transport.tempo.clamp(MIN_TEMPO, MAX_TEMPO)
+        };
+        let Some((first, rest)) = channels.split_first_mut() else {
+            return;
+        };
+        let mut notes = notes.iter().peekable();
+        for (index, sample) in first.iter_mut().enumerate() {
+            while let Some(note) = notes.next_if(|note| note.at <= index) {
+                self.note(note, tempo);
+            }
+            *sample = self.next_sample();
+        }
+        for note in notes {
+            self.note(note, tempo);
+        }
+        for channel in rest {
+            for (out, sample) in channel.iter_mut().zip(first.iter()) {
+                *out = *sample;
+            }
+        }
+    }
+
+    /// Takes a note: a key struck strikes a kick; note-offs and keys struck at no velocity don't
+    /// count.
+    fn note(&mut self, note: &Note, tempo: f64) {
+        if !note.on || note.velocity <= 0.0 {
+            return;
+        }
+        let settings = self.settings;
+        let tail = key_frequency(f32::from(note.key) + settings.tune);
+        let level = 1.0 - settings.velocity * (1.0 - note.velocity.min(1.0));
+        core::mem::swap(&mut self.voice, &mut self.fading);
+        self.fading.fade.set_target(0.0);
+        self.voice.strike(tail, level, self.cut);
+        self.punch.strike(&settings, level, self.sample_rate);
+        #[expect(
+            clippy::cast_possible_truncation,
+            clippy::cast_sign_loss,
+            reason = "a beat in samples, at most 3 s at 192 kHz"
+        )]
+        let beat = (60.0 / tempo * f64::from(self.sample_rate))
+            .round()
+            .max(1.0) as u32;
+        let frequency = tail * semitone_ratio(settings.reverse_pitch);
+        self.reverse.strike(&settings, frequency, level, beat);
+    }
+
+    /// The next sample of the output.
+    fn next_sample(&mut self) -> f32 {
+        let settings = &self.settings;
+        let rate = self.sample_rate;
+        let (kick, envelope) = self.voice.next(settings, rate);
+        let (fading, fading_envelope) = self.fading.next(settings, rate);
+        let punch = self.punch.next(settings, rate);
+        let reverse = self
+            .reverse
+            .next(settings, envelope.max(fading_envelope), rate, self.cut);
+        let body = kick + fading;
+        let (mut left, past) = if settings.punch_distorted {
+            (body + punch, 0.0)
+        } else {
+            (body, punch)
+        };
+        let mut right = reverse;
+        for stage in &mut self.stages {
+            (left, right) = stage.process(left, right);
+        }
+        let out = (left + right + past) * self.output.next_value();
+        out * (1.0 - self.bypass.next_value())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    #![allow(
+        clippy::cast_precision_loss,
+        clippy::cast_possible_truncation,
+        clippy::cast_sign_loss,
+        reason = "test signals, counts and times"
+    )]
+
+    use cody_dsp::osc;
+    use cody_dsp::time::{Note, Transport};
+
+    use super::{CUT_SECONDS, Engine, Settings};
+    use crate::i18n::Param;
+
+    const RATES: [f32; 4] = [44_100.0, 48_000.0, 96_000.0, 192_000.0];
+
+    /// A note that strikes a key at a sample.
+    const fn strike(at: usize, key: u8, velocity: f32) -> Note {
+        Note {
+            at,
+            key,
+            velocity,
+            on: true,
+        }
+    }
+
+    /// An engine at a rate with the defaults but some values, the distortion off and no punch
+    /// unless they say, so the kick is clean and sums linearly.
+    fn engine(rate: f32, values: &[(Param, f32)]) -> Engine {
+        let mut engine = Engine::new(rate);
+        let values = values.to_vec();
+        engine.set_params(&move |param| {
+            values.iter().find(|(p, _)| *p == param).map_or_else(
+                || match param {
+                    Param::Stage1 | Param::PunchLevel => 0.0,
+                    _ => param.spec().default,
+                },
+                |(_, value)| *value,
+            )
+        });
+        engine.reset();
+        engine
+    }
+
+    /// Runs an engine for some seconds in blocks of 64 samples, with notes at times in seconds, at
+    /// a tempo; the left channel.
+    fn render(engine: &mut Engine, rate: f32, seconds: f32, kicks: &[f32], tempo: f64) -> Vec<f32> {
+        let length = (seconds * rate) as usize;
+        let mut out = Vec::with_capacity(length);
+        let mut left = [0.0; 64];
+        let mut right = [0.0; 64];
+        let transport = Transport {
+            tempo,
+            ..Transport::STOPPED
+        };
+        let mut start = 0;
+        while start < length {
+            let notes: Vec<Note> = kicks
+                .iter()
+                .map(|time| (time * rate).round() as usize)
+                .filter(|at| (start..start + 64).contains(at))
+                .map(|at| strike(at - start, 33, 1.0))
+                .collect();
+            engine.process(&mut [&mut left, &mut right], &transport, &notes);
+            assert_eq!(left, right);
+            out.extend_from_slice(&left);
+            start += 64;
+        }
+        out.truncate(length);
+        out
+    }
+
+    /// The samples from one time to another, in seconds.
+    fn part(signal: &[f32], rate: f32, from: f32, to: f32) -> &[f32] {
+        let from = ((from * rate) as usize).min(signal.len());
+        let to = ((to * rate) as usize).min(signal.len());
+        &signal[from..to]
+    }
+
+    fn peak(signal: &[f32]) -> f32 {
+        signal.iter().fold(0.0, |peak, x| peak.max(x.abs()))
+    }
+
+    fn rms(signal: &[f32]) -> f32 {
+        (signal.iter().map(|x| x * x).sum::<f32>() / signal.len().max(1) as f32).sqrt()
+    }
+
+    /// The frequency of a signal by its rising zero crossings, in Hz.
+    fn frequency(signal: &[f32], rate: f32) -> f32 {
+        let crossings: Vec<usize> = signal
+            .windows(2)
+            .enumerate()
+            .filter(|(_, pair)| pair[0] < 0.0 && pair[1] >= 0.0)
+            .map(|(index, _)| index)
+            .collect();
+        let (first, last) = (crossings[0], crossings[crossings.len() - 1]);
+        (crossings.len() - 1) as f32 * rate / (last - first) as f32
+    }
+
+    #[test]
+    fn the_tail_sounds_the_key_and_the_tuning_at_every_rate() {
+        for rate in RATES {
+            let mut kick = engine(rate, &[(Param::Hold, 1_000.0)]);
+            let out = render(&mut kick, rate, 0.9, &[0.0], 120.0);
+            // Key 33 is A1, 55 Hz.
+            let tail = frequency(part(&out, rate, 0.4, 0.9), rate);
+            assert!((tail - 55.0).abs() < 0.2, "{rate}: {tail}");
+            // Higher at first, along the curve.
+            let start = frequency(part(&out, rate, 0.0, 0.01), rate);
+            assert!(start > 200.0, "{rate}: {start}");
+            let mut tuned = engine(rate, &[(Param::Hold, 1_000.0), (Param::Tune, 12.0)]);
+            let out = render(&mut tuned, rate, 0.9, &[0.0], 120.0);
+            let tail = frequency(part(&out, rate, 0.4, 0.9), rate);
+            assert!((tail - 110.0).abs() < 0.4, "{rate}: {tail}");
+        }
+    }
+
+    #[test]
+    fn every_wave_plays_in_tune() {
+        let rate = 48_000.0;
+        let mut tails: Vec<Vec<f32>> = Vec::new();
+        let waves = [
+            osc::Wave::Sine,
+            osc::Wave::Triangle,
+            osc::Wave::Saw,
+            osc::Wave::Square,
+        ];
+        for (index, wave) in waves.into_iter().enumerate() {
+            let mut kick = engine(rate, &[(Param::Wave, index as f32), (Param::Hold, 1_000.0)]);
+            assert_eq!(kick.settings().wave, wave);
+            let out = render(&mut kick, rate, 0.9, &[0.0], 120.0);
+            let tail = part(&out, rate, 0.4, 0.9).to_vec();
+            assert!((frequency(&tail, rate) - 55.0).abs() < 0.3, "{wave:?}");
+            assert!(tails.iter().all(|other| other != &tail));
+            tails.push(tail);
+        }
+    }
+
+    #[test]
+    fn a_kick_ends_after_its_curve_at_every_rate() {
+        for rate in RATES {
+            let mut kick = engine(rate, &[]);
+            let length = Settings::default().length();
+            assert!((length - 0.5505).abs() < 1e-6);
+            let out = render(&mut kick, rate, 0.7, &[0.0], 120.0);
+            assert!(peak(part(&out, rate, 0.0, 0.3)) > 0.9, "{rate}");
+            assert!(peak(part(&out, rate, 0.4, 0.5)) > 0.01, "{rate}");
+            assert!(peak(part(&out, rate, 0.552, 0.7)) < 1e-6, "{rate}");
+            assert!(!kick.is_sounding());
+        }
+    }
+
+    #[test]
+    fn a_new_kick_cuts_the_one_before_without_a_click() {
+        let rate = 48_000.0;
+        let steepest = |signal: &[f32]| {
+            signal
+                .windows(2)
+                .fold(0.0_f32, |step, pair| step.max((pair[1] - pair[0]).abs()))
+        };
+        let mut single = engine(rate, &[]);
+        let one = render(&mut single, rate, 0.3, &[0.0], 120.0);
+        let mut double = engine(rate, &[]);
+        let two = render(&mut double, rate, 0.3, &[0.0, 0.1], 120.0);
+        assert!(steepest(&two) <= steepest(&one) * 1.2);
+        // The first fades out within the cut: after it, only the second sounds, as a kick alone.
+        let after = 0.1 + CUT_SECONDS + 0.001;
+        let shifted = part(&one, rate, after - 0.1, 0.2);
+        let later = part(&two, rate, after, 0.3);
+        for (a, b) in shifted.iter().zip(later) {
+            assert!((a - b).abs() < 1e-4);
+        }
+    }
+
+    #[test]
+    fn velocity_lowers_the_level_by_its_share() {
+        let rate = 48_000.0;
+        for (share, level) in [(1.0, 0.5), (0.0, 1.0), (0.5, 0.75)] {
+            let mut kick = engine(rate, &[(Param::Velocity, share)]);
+            let mut left = vec![0.0; 9_600];
+            let mut right = vec![0.0; 9_600];
+            kick.process(
+                &mut [&mut left, &mut right],
+                &Transport::STOPPED,
+                &[strike(0, 33, 0.5)],
+            );
+            assert!(
+                (peak(&left) - level).abs() < 0.01,
+                "{share}: {}",
+                peak(&left)
+            );
+        }
+    }
+
+    #[test]
+    fn the_punch_clicks_or_hisses_and_fades() {
+        let rate = 96_000.0;
+        let mut plain = engine(rate, &[]);
+        let kick = render(&mut plain, rate, 0.05, &[0.0], 120.0);
+        for (kind, sounds) in [(0.0, true), (1.0, true), (2.0, false)] {
+            let mut punched = engine(
+                rate,
+                &[
+                    (Param::Punch, kind),
+                    (Param::PunchLevel, 1.0),
+                    (Param::PunchDecay, 10.0),
+                ],
+            );
+            let out = render(&mut punched, rate, 0.05, &[0.0], 120.0);
+            let punch: Vec<f32> = out.iter().zip(&kick).map(|(a, b)| a - b).collect();
+            assert_eq!(peak(part(&punch, rate, 0.0, 0.01)) > 0.01, sounds, "{kind}");
+            assert!(peak(part(&punch, rate, 0.0101, 0.05)) < 1e-6, "{kind}");
+        }
+        // Through the distortion or past it.
+        let values = |distorted: f32| {
+            [
+                (Param::Stage1, 1.0),
+                (Param::PunchLevel, 1.0),
+                (Param::PunchDistorted, distorted),
+            ]
+        };
+        let mut past = engine(rate, &values(0.0));
+        let mut through = engine(rate, &values(1.0));
+        let a = render(&mut past, rate, 0.02, &[0.0], 120.0);
+        let b = render(&mut through, rate, 0.02, &[0.0], 120.0);
+        assert!(a.iter().zip(&b).any(|(a, b)| (a - b).abs() > 0.01));
+    }
+
+    /// The reverse bass alone: the kick with it minus the kick without, as everything sums
+    /// linearly without distortion.
+    fn reverse_bass(rate: f32, values: &[(Param, f32)], kicks: &[f32], tempo: f64) -> Vec<f32> {
+        let mut without = engine(rate, values);
+        let mut values = values.to_vec();
+        values.push((Param::Reverse, 1.0));
+        let mut with = engine(rate, &values);
+        let a = render(&mut with, rate, 1.0, kicks, tempo);
+        let b = render(&mut without, rate, 1.0, kicks, tempo);
+        a.iter().zip(&b).map(|(a, b)| a - b).collect()
+    }
+
+    #[test]
+    fn the_reverse_bass_swells_into_the_next_beat_at_every_rate() {
+        let short = [(Param::Hold, 0.0), (Param::Decay, 10.0)];
+        for rate in RATES {
+            for (tempo, beat) in [(120.0, 0.5), (150.0, 0.4)] {
+                let swell = reverse_bass(rate, &short, &[0.0], tempo);
+                let start = beat / 2.0;
+                assert!(
+                    peak(part(&swell, rate, 0.0, start - 0.001)) < 1e-6,
+                    "{rate}"
+                );
+                let early = rms(part(&swell, rate, start, start + 0.05));
+                let late = rms(part(&swell, rate, beat - 0.05, beat));
+                assert!(late > 0.3 && late > early * 2.0, "{rate}: {early} {late}");
+                let end = beat + CUT_SECONDS + 0.001;
+                assert!(peak(part(&swell, rate, end, 1.0)) < 1e-6, "{rate}");
+            }
+        }
+        // Shorter, and lower.
+        let rate = 48_000.0;
+        let values = [
+            (Param::Hold, 0.0),
+            (Param::Decay, 10.0),
+            (Param::ReverseLength, 0.25),
+            (Param::ReversePitch, -12.0),
+        ];
+        let swell = reverse_bass(rate, &values, &[0.0], 120.0);
+        assert!(peak(part(&swell, rate, 0.0, 0.37)) < 1e-6);
+        let tail = frequency(part(&swell, rate, 0.38, 0.5), rate);
+        assert!((tail - 27.5).abs() < 1.0, "{tail}");
+    }
+
+    #[test]
+    fn the_kick_ducks_the_reverse_bass_and_cuts_it() {
+        let rate = 48_000.0;
+        let long = |duck: f32| [(Param::Hold, 1_000.0), (Param::ReverseDuck, duck)];
+        let free = reverse_bass(rate, &long(0.0), &[0.0], 120.0);
+        let ducked = reverse_bass(rate, &long(1.0), &[0.0], 120.0);
+        let (free, ducked) = (
+            rms(part(&free, rate, 0.25, 0.5)),
+            rms(part(&ducked, rate, 0.25, 0.5)),
+        );
+        assert!(free > 0.1 && ducked < free * 0.1, "{free} {ducked}");
+        // A kick before the beat cuts the swell, and the next one begins a beat after it.
+        let short = [(Param::Hold, 0.0), (Param::Decay, 10.0)];
+        let swell = reverse_bass(rate, &short, &[0.0, 0.4], 120.0);
+        assert!(peak(part(&swell, rate, 0.3, 0.4)) > 0.1);
+        assert!(peak(part(&swell, rate, 0.4 + CUT_SECONDS + 0.001, 0.65)) < 1e-6);
+        assert!(peak(part(&swell, rate, 0.66, 0.9)) > 0.1);
+    }
+
+    #[test]
+    fn switching_the_reverse_bass_off_fades_it() {
+        let rate = 48_000.0;
+        let short = |reverse: f32| {
+            move |param: Param| match param {
+                Param::Stage1 | Param::PunchLevel | Param::Hold => 0.0,
+                Param::Decay => 10.0,
+                Param::Reverse => reverse,
+                _ => param.spec().default,
+            }
+        };
+        let mut kick = Engine::new(rate);
+        kick.set_params(&short(1.0));
+        kick.reset();
+        let swelling = render(&mut kick, rate, 0.4, &[0.0], 120.0);
+        assert!(peak(part(&swelling, rate, 0.3, 0.4)) > 0.1);
+        kick.set_params(&short(0.0));
+        let after = render(&mut kick, rate, 0.2, &[], 120.0);
+        assert!(peak(part(&after, rate, 0.005, 0.2)) < 1e-6);
+        assert!(!kick.is_sounding());
+    }
+
+    #[test]
+    fn the_stages_of_the_distortion_shape_the_kick() {
+        let rate = 48_000.0;
+        let mut clean = engine(rate, &[]);
+        let mut one = engine(rate, &[(Param::Stage1, 1.0)]);
+        let all: Vec<(Param, f32)> = Param::STAGES
+            .iter()
+            .flat_map(|[on, drive, ..]| [(*on, 1.0), (*drive, 30.0)])
+            .collect();
+        let mut four = engine(rate, &all);
+        let clean = render(&mut clean, rate, 0.3, &[0.0], 120.0);
+        let one = render(&mut one, rate, 0.3, &[0.0], 120.0);
+        let four = render(&mut four, rate, 0.3, &[0.0], 120.0);
+        assert!(clean.iter().zip(&one).any(|(a, b)| (a - b).abs() > 0.05));
+        assert!(one.iter().zip(&four).any(|(a, b)| (a - b).abs() > 0.05));
+        assert!(four.iter().all(|x| x.is_finite() && x.abs() < 1.5));
+        // Hard distortion squares the tail: its level stays near its peak.
+        let tail = part(&four, rate, 0.1, 0.2);
+        assert!(rms(tail) > 0.7 * peak(tail));
+    }
+
+    #[test]
+    fn output_and_bypass_set_the_level() {
+        let rate = 48_000.0;
+        let mut quiet = engine(rate, &[(Param::Output, -6.0)]);
+        let out = render(&mut quiet, rate, 0.2, &[0.0], 120.0);
+        assert!((peak(&out) - 0.501).abs() < 0.01);
+        let mut silent = engine(rate, &[(Param::Bypass, 1.0)]);
+        let out = render(&mut silent, rate, 0.2, &[0.0], 120.0);
+        assert!(peak(&out) < 1e-9);
+    }
+
+    #[test]
+    fn notes_after_the_block_note_offs_and_resets() {
+        let rate = 48_000.0;
+        let mut kick = engine(rate, &[]);
+        let mut left = [0.0; 32];
+        let mut right = [0.0; 16];
+        let off = Note {
+            on: false,
+            ..strike(0, 33, 1.0)
+        };
+        kick.process(
+            &mut [&mut left, &mut right],
+            &Transport::STOPPED,
+            &[off, strike(3, 33, 0.0), strike(40, 33, 1.0)],
+        );
+        // Nothing yet: the kick strikes at the block's end.
+        assert!(peak(&left) < 1e-9);
+        assert!(kick.is_sounding());
+        kick.process(&mut [&mut left, &mut right], &Transport::STOPPED, &[]);
+        assert!(peak(&left) > 1e-4);
+        // The shorter channel takes what fits.
+        assert_eq!(left[..16], right);
+        kick.reset();
+        assert!(!kick.is_sounding());
+        kick.process(&mut [&mut left], &Transport::STOPPED, &[]);
+        assert!(peak(&left) < 1e-9);
+        // No channels, nothing to do.
+        kick.process(&mut [], &Transport::STOPPED, &[strike(0, 33, 1.0)]);
+        assert!(!kick.is_sounding());
+    }
+
+    #[test]
+    fn odd_values_are_safe() {
+        let rate = 48_000.0;
+        let mut kick = Engine::new(rate);
+        kick.set_params(&|_| f32::NAN);
+        assert_eq!(*kick.settings(), Settings::default());
+        let wild = Settings::from_params(&|param| param.spec().max * 1e9);
+        assert!(wild.pitch.iter().all(|point| point.seconds <= 2.0));
+        for tempo in [f64::NAN, 1e9, -3.0] {
+            let mut kick = engine(rate, &[(Param::Reverse, 1.0)]);
+            let out = render(&mut kick, rate, 1.0, &[0.0], tempo);
+            assert!(out.iter().all(|x| x.is_finite()));
+        }
+        assert!(format!("{kick:?}").contains("Engine"));
+    }
+}

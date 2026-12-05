@@ -391,6 +391,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "cody-kick-core"
+version = "0.1.0"
+dependencies = [
+ "cody-dsp",
+ "cody-model",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "cody-model"
 version = "0.1.0"
 dependencies = [

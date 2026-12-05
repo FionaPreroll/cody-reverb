@@ -19,7 +19,7 @@ Before pushing, run everything a change must pass:
 make check
 ```
 
-It checks the formatting (`cargo fmt`), runs Clippy and builds the docs with all warnings as errors, checks that `cody-dsp`, `cody-model` and the plugins' cores (`cody-reverb-core`, `cody-cut-core`) depend on no crate with plugin APIs, GUI or I/O, and of the workspace's crates only on the shared ones, as `cody-glue` and `cody-gui` too, runs the tests with the coverage check, checks the dependencies, and audits the workflows if zizmor is installed.
+It checks the formatting (`cargo fmt`), runs Clippy and builds the docs with all warnings as errors, checks that `cody-dsp`, `cody-model` and the plugins' cores (`cody-reverb-core`, `cody-cut-core`, `cody-kick-core`) depend on no crate with plugin APIs, GUI or I/O, and of the workspace's crates only on the shared ones, as `cody-glue` and `cody-gui` too, runs the tests with the coverage check, checks the dependencies, and audits the workflows if zizmor is installed.
 
 ## Building
 

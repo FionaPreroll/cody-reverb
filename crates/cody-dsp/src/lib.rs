@@ -12,6 +12,7 @@
 
 pub mod analysis;
 pub mod biquad;
+pub mod curve;
 pub mod delay;
 pub mod effects;
 pub mod envelope;
@@ -23,6 +24,7 @@ pub mod hadamard;
 pub mod halfband;
 pub mod lfo;
 pub mod onset;
+pub mod osc;
 pub mod record;
 pub mod smooth;
 pub mod time;

@@ -10,6 +10,8 @@ They run with [cargo-fuzz](https://github.com/rust-fuzz/cargo-fuzz) and libFuzze
 | `saved_locks` | The JSON of the locks in the plugin's saved state | Locks that are read name each parameter at most once, and write and read back as the same locks. |
 | `cut_preset_file` | The text of a preset file of Cody Cut | As `preset_file`. |
 | `cut_saved_locks` | The JSON of the locks in Cody Cut's saved state | As `saved_locks`. |
+| `kick_preset_file` | The text of a preset file of Cody Kick | As `preset_file`. |
+| `kick_saved_locks` | The JSON of the locks in Cody Kick's saved state | As `saved_locks`. |
 
 ## Running
 
@@ -49,7 +51,7 @@ cargo +nightly fuzz run preset_file artifacts/preset_file/crash-<hash>
 
 ## How It Works
 
-- The functions the targets call are in each plugin's core, in [`crates/cody-reverb-core/src/fuzz.rs`](../crates/cody-reverb-core/src/fuzz.rs) and [`crates/cody-cut-core/src/fuzz.rs`](../crates/cody-cut-core/src/fuzz.rs), and run the shared checks of [`crates/cody-model/src/fuzz.rs`](../crates/cody-model/src/fuzz.rs). They are compiled with `--cfg fuzzing`, which cargo fuzz sets, and for the tests.
+- The functions the targets call are in each plugin's core, in [`crates/cody-reverb-core/src/fuzz.rs`](../crates/cody-reverb-core/src/fuzz.rs), [`crates/cody-cut-core/src/fuzz.rs`](../crates/cody-cut-core/src/fuzz.rs) and [`crates/cody-kick-core/src/fuzz.rs`](../crates/cody-kick-core/src/fuzz.rs), and run the shared checks of [`crates/cody-model/src/fuzz.rs`](../crates/cody-model/src/fuzz.rs). They are compiled with `--cfg fuzzing`, which cargo fuzz sets, and for the tests.
 - `cargo test` runs each of these functions on a few inputs, as a smoke test that needs neither nightly nor cargo-fuzz.
 - The fuzz crate has a workspace and a `Cargo.lock` of its own, so the workspace's `Cargo.lock` stays free of fuzzing dependencies.
 - CI ([`.github/workflows/fuzz.yml`](../.github/workflows/fuzz.yml)) runs each target for 30 seconds on pull requests and for 15 minutes once a week. It can also be started by hand, with the time per target. If a target fails, the input is uploaded as the artifact `fuzz-artifacts`.
