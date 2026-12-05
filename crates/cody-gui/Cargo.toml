@@ -13,8 +13,9 @@ publish.workspace = true
 cody-dsp.workspace = true
 cody-glue.workspace = true
 cody-model.workspace = true
-nih_plug.workspace = true
-nih_plug_egui.workspace = true
+nice-plug.workspace = true
+nice-plug-egui.workspace = true
+egui.workspace = true
 rfd.workspace = true
 
 # Queues the file dialog on the main thread, outside the frame, see src/browse.rs.

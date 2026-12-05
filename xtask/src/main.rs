@@ -25,7 +25,7 @@ use cody_reverb_core::reverb::Settings;
 /// The sample rates `measure` compares.
 const RATES: [f32; 4] = [44_100.0, 48_000.0, 96_000.0, 192_000.0];
 
-fn main() -> nih_plug_xtask::Result<()> {
+fn main() -> nice_plug_xtask::Result<()> {
     let mut args = std::env::args().skip(1);
     match args.next().as_deref() {
         Some("render") => {
@@ -40,7 +40,7 @@ fn main() -> nih_plug_xtask::Result<()> {
             bench(&Options::parse(args)?);
             Ok(())
         }
-        _ => nih_plug_xtask::main(),
+        _ => nice_plug_xtask::main(),
     }
 }
 

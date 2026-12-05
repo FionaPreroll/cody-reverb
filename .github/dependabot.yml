@@ -1,7 +1,7 @@
 # Dependabot version updates, once a week. Each ecosystem's updates come in one pull request,
 # as the Cargo updates all change Cargo.lock and would conflict with each other, and all steps
-# of the CodeQL workflow must use the same version of codeql-action. nih-plug comes from git, pinned
-# to a commit: Dependabot doesn't move it, see Dependencies in docs/DEVELOPMENT.md.
+# of the CodeQL workflow must use the same version of codeql-action. nice-plug comes from git,
+# pinned to a commit: Dependabot doesn't move it, see Dependencies in docs/DEVELOPMENT.md.
 # A new version is proposed only once it is a week old, so a release that turns out to be broken
 # or malicious is usually withdrawn before. Security updates for advisories come at once.
 # https://docs.github.com/code-security/dependabot/dependabot-version-updates/configuration-options-for-the-dependabot.yml-file

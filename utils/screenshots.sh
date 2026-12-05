@@ -24,33 +24,13 @@ KICK_CURVE_TAB=(270 18)
 KICK_DISTORTION_TAB=(374 18)
 ABOUT_BUTTON=(840 18)
 
-# Outside Xvfb: prepare the copy of nih-plug, build the program and run this script again on Xvfb.
+# Outside Xvfb: build the programs and run this script again on Xvfb.
 if [[ "${CODY_SCREENSHOTS_XVFB:-}" != 1 ]]; then
-    # nih-plug's window asks for a framebuffer with sRGB, which Mesa's software rendering doesn't
-    # offer under Xvfb. The programs build with a copy of nih-plug, at the commit the workspace
-    # pins, that asks for one without; egui turns the sRGB conversion off anyway, so nothing else
-    # changes. screenshots/Cargo.toml patches nih-plug with the copy.
-    rev_of() { sed -n 's/^nih_plug = {.*rev = "\([0-9a-f]*\)".*/\1/p' "$1"; }
+    rev_of() { sed -n 's/^nice-plug = {.*rev = "\([0-9a-f]*\)".*/\1/p' "$1"; }
     rev=$(rev_of "$root/Cargo.toml")
     if [[ -z "$rev" || "$rev" != "$(rev_of "$root/screenshots/Cargo.toml")" ]]; then
-        echo "screenshots/Cargo.toml must pin nih_plug to the same rev as Cargo.toml ($rev)." >&2
+        echo "screenshots/Cargo.toml must pin nice-plug to the same rev as Cargo.toml ($rev)." >&2
         exit 1
-    fi
-    copy="$root/screenshots/target/nih-plug"
-    if [[ "$(cat "$copy/.cody-reverb-rev" 2>/dev/null)" != "$rev" ]]; then
-        echo "Copying nih-plug $rev to $copy..."
-        source=$(cargo metadata --manifest-path "$root/Cargo.toml" --format-version 1 --locked \
-            | jq -r '.packages[] | select(.name == "nih_plug") | .manifest_path')
-        rm -rf "$copy"
-        mkdir -p "$(dirname "$copy")"
-        cp -r "$(dirname "$source")" "$copy"
-        editor="$copy/nih_plug_egui/src/editor.rs"
-        if ! grep -q 'srgb: true,' "$editor"; then
-            echo "$editor no longer asks for sRGB as expected: update utils/screenshots.sh." >&2
-            exit 1
-        fi
-        sed -i 's/srgb: true,/srgb: false,/' "$editor"
-        echo "$rev" >"$copy/.cody-reverb-rev"
     fi
     echo "Building the standalone programs..."
     # Not --locked: when the plugin's dependencies change, Cargo updates screenshots/Cargo.lock to

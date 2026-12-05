@@ -1,4 +1,4 @@
-//! nih-plug's host parameters for the parameters of a plugin's model: a continuous one, a switch
+//! nice-plug's host parameters for the parameters of a plugin's model: a continuous one, a switch
 //! or a choice, each made from the parameter's spec, with its name and its values as text in a
 //! language.
 
@@ -6,9 +6,9 @@ use std::sync::Arc;
 
 use cody_model::i18n::Lang;
 use cody_model::spec::{Scale, Spec};
-use nih_plug::prelude::{BoolParam, FloatParam, FloatRange, IntParam, IntRange};
+use nice_plug::prelude::{BoolParam, FloatParam, FloatRange, IntParam, IntRange};
 
-/// A host parameter of nih-plug for a parameter of a plugin's model: how it is made from the
+/// A host parameter of nice-plug for a parameter of a plugin's model: how it is made from the
 /// parameter's spec, and how the window and the engine read it.
 pub trait HostParam: Sized {
     /// The host parameter for a spec, with a name, and its values as text in a language.

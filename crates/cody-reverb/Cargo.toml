@@ -16,8 +16,8 @@ crate-type = ["cdylib", "lib"]
 cody-glue.workspace = true
 cody-gui.workspace = true
 cody-reverb-core.workspace = true
-nih_plug.workspace = true
-nih_plug_egui.workspace = true
+nice-plug.workspace = true
+egui.workspace = true
 
 [lints]
 workspace = true

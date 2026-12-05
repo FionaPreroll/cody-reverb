@@ -49,18 +49,18 @@ CORES = cody-dsp cody-model cody-reverb-core cody-cut-core cody-kick-core
 # The plugins of the suite, as cargo xtask bundles them, see bundler.toml.
 PLUGINS = cody-reverb cody-cut cody-kick
 
-# The shared crates that translate between nih-plug and a plugin's model, and draw the parts of
-# the window that the plugins share: they may use nih-plug and egui but, of the workspace's
+# The shared crates that translate between nice-plug and a plugin's model, and draw the parts of
+# the window that the plugins share: they may use nice-plug and egui but, of the workspace's
 # crates, depend only on the shared ones above and on each other, never on a plugin's core.
 GLUE = cody-glue|cody-gui
 
 # Crates that the crates in CORES must not depend on, not even indirectly: plugin APIs, GUIs and
 # the platform belong to the plugins, see crates/cody-reverb-core/src/lib.rs.
-CORE_FORBIDDEN = nih_plug|nih-plug|clap-sys|vst3|baseview|egui|vizia|iced|sys-locale|libc|windows|objc
+CORE_FORBIDDEN = nice_plug|nice-plug|nih_plug|nih-plug|clap-sys|vst3|baseview|egui|vizia|iced|sys-locale|libc|windows|objc
 
 # Crates whose tests can't reach all of their code without a host, and which coverage leaves out:
-# the plugins, which only translate between nih-plug and their cores, the shared parts of the
-# window, which need nih-plug's ParamSetter, and xtask, which hands over to nih-plug's bundler.
+# the plugins, which only translate between nice-plug and their cores, the shared parts of the
+# window, which need nice-plug's ParamSetter, and xtask, which hands over to nice-plug's bundler.
 # clap-validator and pluginval check the plugin in CI instead, and the screenshots its window, see
 # Tests and coverage in docs/DEVELOPMENT.md.
 COVERAGE_EXCLUDE = $(addprefix --exclude ,$(PLUGINS)) --exclude cody-gui --exclude xtask

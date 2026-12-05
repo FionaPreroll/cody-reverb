@@ -1,23 +1,11 @@
 //! Cody Kick as a VST3 and CLAP plugin: connects the logic of `cody-kick-core` to the hosts
-//! through nih-plug.
+//! through nice-plug.
 //!
-//! This crate only translates between nih-plug and `cody-kick-core`: the host's parameters, its
+//! This crate only translates between nice-plug and `cody-kick-core`: the host's parameters, its
 //! tempo and its notes, and the files of the punch's samples, which it reads outside the audio
 //! thread and hands to it without locks (`sample`); everything that can be tested without a host
 //! lives there. clap-validator and pluginval check the hosts' side in CI, see
 //! `docs/DEVELOPMENT.md`.
-
-// The macros of vst3-sys, which nih_export_vst3! expands, end expressions with a semicolon:
-// Rust 1.99 warns of it, a later Rust will refuse it. Goes once nih-plug's VST3 bindings are
-// fixed, see Dependencies in docs/DEVELOPMENT.md.
-#![allow(
-    unknown_lints,
-    reason = "the lint below is new in Rust 1.99, older versions don't know it"
-)]
-#![allow(
-    semicolon_in_expressions_from_non_local_macros,
-    reason = "in the macros of vst3-sys, not in this crate"
-)]
 
 use std::num::NonZeroU32;
 use std::sync::Arc;
@@ -28,7 +16,7 @@ use cody_kick_core::engine::Engine;
 use cody_kick_core::i18n::Param;
 use cody_kick_core::model::{MODEL, NAME};
 use cody_kick_core::random::Locks;
-use nih_plug::prelude::*;
+use nice_plug::prelude::*;
 
 use crate::sample::Handover;
 
@@ -153,26 +141,27 @@ impl CodyKick {
     }
 }
 
-/// A note of nih-plug as the core's, if it starts or ends one.
+/// A note of nice-plug as the core's, if it starts or ends one on a key. CLAP hosts may also end
+/// notes on any key, which nih-plug handed over as a key that no control has; those are left out.
 fn note(event: &NoteEvent<()>) -> Option<Note> {
     let (timing, key, velocity, on) = match *event {
         NoteEvent::NoteOn {
             timing,
-            note,
+            key,
             velocity,
             ..
-        } => (timing, note, velocity, true),
+        } => (timing, key, velocity, true),
         NoteEvent::NoteOff {
             timing,
-            note,
+            key,
             velocity,
             ..
-        } => (timing, note, velocity, false),
+        } => (timing, key, velocity, false),
         _ => return None,
     };
     Some(Note {
         at: usize::try_from(timing).unwrap_or(usize::MAX),
-        key,
+        key: key.number()?,
         velocity,
         on,
     })
@@ -198,23 +187,24 @@ impl Plugin for CodyKick {
     type SysExMessage = ();
     // Not for the samples, see `sample`.
     type BackgroundTask = ();
+    type Editor = cody_gui::app::Editor<editor::State>;
 
     fn params(&self) -> Arc<dyn Params> {
         self.params.clone()
     }
 
-    fn editor(&mut self, _async_executor: AsyncExecutor<Self>) -> Option<Box<dyn Editor>> {
+    fn editor(&mut self, _async_executor: AsyncExecutor<Self>) -> Option<Self::Editor> {
         editor::create(
             self.params.clone(),
             self.samples.loader(self.params.clone()),
         )
     }
 
-    fn initialize(
+    fn activate(
         &mut self,
         _audio_io_layout: &AudioIOLayout,
         buffer_config: &BufferConfig,
-        _context: &mut impl InitContext<Self>,
+        _context: &mut impl ActivateContext<Self>,
     ) -> bool {
         // The filters of the distortion depend on the rate: made here, outside the audio thread,
         // with the sample the engine plays.
@@ -292,14 +282,15 @@ impl Vst3Plugin for CodyKick {
     ];
 }
 
-nih_export_clap!(CodyKick);
-nih_export_vst3!(CodyKick);
+nice_export_clap!(CodyKick);
+nice_export_vst3!(CodyKick);
 
 #[cfg(test)]
 mod tests {
     use super::{CodyKick, CodyKickParams, note, system_lang};
     use cody_kick_core::i18n::{Lang, Param};
-    use nih_plug::prelude::{NoteEvent, Param as _, ParamFlags, Plugin as _};
+    use nice_plug::midi::{Channel, Key, VoiceID};
+    use nice_plug::prelude::{NoteEvent, Param as _, ParamFlags, Plugin as _};
 
     #[test]
     fn parameters_have_names_in_both_languages() {
@@ -352,27 +343,35 @@ mod tests {
     fn notes_of_the_host_as_the_cores() {
         let on = NoteEvent::NoteOn {
             timing: 12,
-            voice_id: None,
-            channel: 0,
-            note: 36,
+            voice_id: VoiceID::Wildcard,
+            channel: Channel::Number(0),
+            key: Key::Number(36),
             velocity: 0.5,
         };
         let core = note(&on).unwrap();
         assert_eq!((core.at, core.key, core.on), (12, 36, true));
         let off = NoteEvent::NoteOff {
             timing: 3,
-            voice_id: None,
-            channel: 0,
-            note: 38,
+            voice_id: VoiceID::Wildcard,
+            channel: Channel::Number(0),
+            key: Key::Number(38),
             velocity: 0.0,
         };
         assert!(!note(&off).unwrap().on);
         let choke = NoteEvent::Choke {
             timing: 0,
-            voice_id: None,
-            channel: 0,
-            note: 36,
+            voice_id: VoiceID::Wildcard,
+            channel: Channel::Number(0),
+            key: Key::Number(36),
         };
         assert_eq!(note(&choke), None);
+        let off_on_any_key = NoteEvent::NoteOff {
+            timing: 0,
+            voice_id: VoiceID::Wildcard,
+            channel: Channel::Wildcard,
+            key: Key::Wildcard,
+            velocity: 0.0,
+        };
+        assert_eq!(note(&off_on_any_key), None);
     }
 }

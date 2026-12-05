@@ -3,7 +3,6 @@
 
 use cody_model::about::Library;
 use cody_model::i18n::{Lang, Named, Window};
-use nih_plug_egui::egui;
 
 /// The width of the about window, in logical pixels.
 const WIDTH: f32 = 560.0;

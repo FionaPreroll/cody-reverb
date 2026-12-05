@@ -1,21 +1,9 @@
 //! Cody Reverb as a VST3 and CLAP plugin: connects the logic of `cody-reverb-core` to the hosts
-//! through nih-plug.
+//! through nice-plug.
 //!
-//! This crate only translates between nih-plug and `cody-reverb-core`; everything that can be
+//! This crate only translates between nice-plug and `cody-reverb-core`; everything that can be
 //! tested without a host lives there. clap-validator and pluginval check the hosts' side in CI,
 //! see `docs/DEVELOPMENT.md`.
-
-// The macros of vst3-sys, which nih_export_vst3! expands, end expressions with a semicolon:
-// Rust 1.99 warns of it, a later Rust will refuse it. Goes once nih-plug's VST3 bindings are
-// fixed, see Dependencies in docs/DEVELOPMENT.md.
-#![allow(
-    unknown_lints,
-    reason = "the lint below is new in Rust 1.99, older versions don't know it"
-)]
-#![allow(
-    semicolon_in_expressions_from_non_local_macros,
-    reason = "in the macros of vst3-sys, not in this crate"
-)]
 
 use std::num::NonZeroU32;
 use std::sync::Arc;
@@ -25,7 +13,7 @@ use cody_reverb_core::engine::Engine;
 use cody_reverb_core::i18n::Param;
 use cody_reverb_core::model::{MODEL, NAME};
 use cody_reverb_core::random::Locks;
-use nih_plug::prelude::*;
+use nice_plug::prelude::*;
 
 pub mod editor;
 
@@ -148,20 +136,21 @@ impl Plugin for CodyReverb {
 
     type SysExMessage = ();
     type BackgroundTask = ();
+    type Editor = cody_gui::app::Editor<editor::State>;
 
     fn params(&self) -> Arc<dyn Params> {
         self.params.clone()
     }
 
-    fn editor(&mut self, _async_executor: AsyncExecutor<Self>) -> Option<Box<dyn Editor>> {
+    fn editor(&mut self, _async_executor: AsyncExecutor<Self>) -> Option<Self::Editor> {
         editor::create(self.params.clone())
     }
 
-    fn initialize(
+    fn activate(
         &mut self,
         _audio_io_layout: &AudioIOLayout,
         buffer_config: &BufferConfig,
-        _context: &mut impl InitContext<Self>,
+        _context: &mut impl ActivateContext<Self>,
     ) -> bool {
         // The delay lines depend on the rate: allocated here, outside the audio thread.
         if (buffer_config.sample_rate - self.sample_rate).abs() > f32::EPSILON {
@@ -216,14 +205,14 @@ impl Vst3Plugin for CodyReverb {
         &[Vst3SubCategory::Fx, Vst3SubCategory::Reverb];
 }
 
-nih_export_clap!(CodyReverb);
-nih_export_vst3!(CodyReverb);
+nice_export_clap!(CodyReverb);
+nice_export_vst3!(CodyReverb);
 
 #[cfg(test)]
 mod tests {
     use super::{CodyReverb, CodyReverbParams, system_lang};
     use cody_reverb_core::i18n::{Lang, Param};
-    use nih_plug::prelude::{Param as _, ParamFlags, Plugin as _};
+    use nice_plug::prelude::{Param as _, ParamFlags, Plugin as _};
 
     #[test]
     fn parameters_have_names_in_both_languages() {

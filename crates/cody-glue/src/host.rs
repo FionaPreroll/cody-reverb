@@ -6,7 +6,7 @@ use std::sync::RwLock;
 use cody_model::i18n::Lang;
 use cody_model::model::Model;
 use cody_model::random::Locks;
-use nih_plug::prelude::{BoolParam, FloatParam, IntParam, Param as _};
+use nice_plug::prelude::{BoolParam, FloatParam, IntParam, Param as _};
 
 /// What the shared parts of the window need of a plugin: its model, its host parameters by their
 /// indices in the model, the locks of its randomizer and the name of its last preset.

@@ -3,9 +3,9 @@
 
 use cody_dsp::eq::{Settings, response_db};
 use cody_model::i18n::Window;
-use nih_plug::prelude::{BoolParam, ParamSetter};
-use nih_plug_egui::egui::{self, Color32, Pos2, Rect, Shape, Stroke, Vec2};
-use nih_plug_egui::widgets::ParamSlider;
+use egui::{self, Color32, Pos2, Rect, Shape, Stroke, Vec2};
+use nice_plug::prelude::{BoolParam, ParamSetter};
+use nice_plug_egui::widgets::ParamSlider;
 
 use crate::{Host, theme};
 

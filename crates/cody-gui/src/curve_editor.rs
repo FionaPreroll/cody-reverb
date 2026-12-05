@@ -8,10 +8,10 @@
 //! get room. While a point is dragged, the axis stays as it was.
 
 use cody_dsp::curve::{self, Point};
-use nih_plug::prelude::ParamSetter;
-use nih_plug_egui::egui::{
+use egui::{
     self, Align2, Color32, CursorIcon, FontId, Id, Mesh, Pos2, Rect, Sense, Shape, Stroke, Vec2,
 };
+use nice_plug::prelude::ParamSetter;
 
 use crate::{Host, theme};
 
@@ -150,7 +150,7 @@ pub fn show(
     shade: Option<&Shade>,
     hint: &str,
 ) {
-    let id = Id::new(id);
+    let id = Id::unique(id);
     let model = host.model();
     let start = host.value(curve.start);
     let points: Vec<Point> = curve

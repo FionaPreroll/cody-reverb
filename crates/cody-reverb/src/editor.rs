@@ -4,7 +4,7 @@
 //! randomizer, which leaves the locked parameters alone, and the about window, which names the
 //! libraries and the research.
 //!
-//! Only showing and setting parameters: the sliders are nih-plug's, which tell the host where an
+//! Only showing and setting parameters: the sliders are nice-plug's, which tell the host where an
 //! automation gesture starts and ends, reset on a double click, and take typed values in the
 //! system's language, through the core's parameter model. The curves come from the core too.
 
@@ -17,9 +17,7 @@ use cody_reverb_core::about::{LIBRARIES, SOURCES};
 use cody_reverb_core::chain::{Order, SLOTS};
 use cody_reverb_core::eq::{self, Place};
 use cody_reverb_core::i18n::{Lang, Param, Slot, Text};
-use nih_plug::prelude::{Editor, ParamSetter, Plugin as _};
-use nih_plug_egui::create_egui_editor;
-use nih_plug_egui::egui;
+use nice_plug::prelude::{ParamSetter, Plugin as _};
 
 use crate::{CodyReverb, CodyReverbParams};
 
@@ -30,29 +28,29 @@ pub const SIZE: (u32, u32) = (900, 640);
 const TABS: [Text; 3] = [Text::Main, Text::Details, Text::Eq];
 
 /// What the window keeps between frames.
-struct State {
+pub struct State {
     params: Arc<CodyReverbParams>,
     /// The frame of the window, with the open tab.
     window: Window,
 }
 
-/// The window of the plugin, for nih-plug.
+/// The window of the plugin, for nice-plug.
 #[must_use]
-pub fn create(params: Arc<CodyReverbParams>) -> Option<Box<dyn Editor>> {
-    let egui_state = params.editor_state.clone();
-    create_egui_editor(
-        egui_state,
+pub fn create(params: Arc<CodyReverbParams>) -> Option<cody_gui::app::Editor<State>> {
+    let editor_state = params.editor_state.clone();
+    cody_gui::app::editor(
+        CodyReverb::NAME,
+        editor_state,
         State {
             params,
             window: Window::default(),
         },
-        |ctx, _| theme::apply(ctx),
         draw,
     )
 }
 
 /// Draws a frame of the window.
-fn draw(ctx: &egui::Context, setter: &ParamSetter, state: &mut State) {
+fn draw(ui: &mut egui::Ui, setter: &ParamSetter, state: &mut State) {
     let params = state.params.clone();
     let lang = params.lang;
     let about = About {
@@ -63,7 +61,7 @@ fn draw(ctx: &egui::Context, setter: &ParamSetter, state: &mut State) {
         sources: &SOURCES,
     };
     window::draw(
-        ctx,
+        ui,
         setter,
         params.as_ref(),
         &mut state.window,

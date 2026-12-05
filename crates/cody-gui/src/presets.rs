@@ -8,8 +8,7 @@ use std::time::{SystemTime, UNIX_EPOCH};
 use cody_model::i18n::{Message, Window};
 use cody_model::preset::Preset;
 use cody_model::random::randomize;
-use nih_plug::prelude::ParamSetter;
-use nih_plug_egui::egui;
+use nice_plug::prelude::ParamSetter;
 
 use crate::Host;
 use crate::browse::{Dialog, Outcome};
