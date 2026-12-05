@@ -1,12 +1,17 @@
 //! The samples of the punch, from their files to the audio thread and back.
 //!
-//! The window picks a file and hands its path to nih-plug's background thread ([`Task::Load`]),
-//! which reads and decodes it (`cody_kick_core::sample`), notes its path in the parameters, which
-//! the project saves, and puts the sample in a lock-free queue. The audio thread takes it from
-//! there into the engine at the start of a block and puts the sample before into a second queue,
-//! which the background thread empties, and frees, before its next load: the audio thread neither
-//! allocates nor frees nor locks. When the plugin starts, outside the audio thread, it loads the
-//! sample the project names, e.g. after the host restored one.
+//! The window picks a file, and its [`Loader`] reads and decodes it (`cody_kick_core::sample`) on
+//! the thread of the file dialog (`cody_gui::browse`), notes its path in the parameters, which the
+//! project saves, and puts the sample in a lock-free queue. The audio thread takes it from there
+//! into the engine at the start of a block and puts the sample before into a second queue, which
+//! the loader empties, and frees, before its next load: the audio thread neither allocates nor
+//! frees nor locks. When the plugin starts, outside the audio thread, it loads the sample the
+//! project names, e.g. after the host restored one.
+//!
+//! Not nih-plug's background thread: the window would have to keep its `AsyncExecutor`, which
+//! holds nih-plug's wrapper of the plugin, which holds the window. Neither would ever be freed,
+//! nor would the background thread end, and a host on Windows crashes when it then unloads the
+//! library.
 
 use std::io::Read as _;
 use std::path::Path;
@@ -17,19 +22,11 @@ use cody_kick_core::engine::Engine;
 use cody_kick_core::i18n::SampleError;
 use cody_kick_core::sample::{MAX_BYTES, Sample};
 use crossbeam_queue::ArrayQueue;
-use nih_plug::prelude::TaskExecutor;
 
-use crate::{CodyKick, CodyKickParams};
+use crate::CodyKickParams;
 
 /// How many samples wait in each queue at most.
 const QUEUE: usize = 4;
-
-/// What the background thread does for the plugin.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub enum Task {
-    /// Loads the sample in a file, by its path, for the punch.
-    Load(String),
-}
 
 /// What the window shows of the punch's sample.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
@@ -46,11 +43,11 @@ struct Loaded {
     sample: Option<Sample>,
 }
 
-/// The way of the samples between the background thread, the plugin and the audio thread.
+/// The way of the samples between the loader, the plugin and the audio thread.
 pub struct Handover {
-    /// Loaded in the background, on their way to the audio thread.
+    /// Loaded, on their way to the audio thread.
     incoming: Arc<ArrayQueue<Loaded>>,
-    /// Put out by the audio thread, on their way to the background thread, which frees them.
+    /// Put out by the audio thread, on their way to the loader, which frees them.
     outgoing: Arc<ArrayQueue<Loaded>>,
     /// One the outgoing queue had no room for, until it has.
     pending: Option<Loaded>,
@@ -92,39 +89,56 @@ fn name(path: &str) -> String {
         .map_or_default(|name| name.to_string_lossy().into_owned())
 }
 
-impl Handover {
-    /// What the window shows, shared with it.
+/// Loads the punch's samples for the window, outside the audio thread, and hands them to it.
+#[derive(Clone)]
+pub struct Loader {
+    params: Arc<CodyKickParams>,
+    incoming: Arc<ArrayQueue<Loaded>>,
+    outgoing: Arc<ArrayQueue<Loaded>>,
+    status: Arc<RwLock<Status>>,
+}
+
+impl Loader {
+    /// What the window shows.
     #[must_use]
-    pub fn status(&self) -> Arc<RwLock<Status>> {
-        self.status.clone()
+    pub fn status(&self) -> Status {
+        read(&self.status).clone()
     }
 
-    /// What nih-plug's background thread runs: loads a sample and puts it in the queue to the
-    /// audio thread, after freeing those the audio thread put out.
-    pub fn executor(&self, params: Arc<CodyKickParams>) -> TaskExecutor<CodyKick> {
-        let incoming = self.incoming.clone();
-        let outgoing = self.outgoing.clone();
-        let status = self.status.clone();
-        Box::new(move |task| match task {
-            Task::Load(path) => {
-                while outgoing.pop().is_some() {}
-                match load(Path::new(&path)) {
-                    Ok(sample) => {
-                        path.clone_into(&mut write(&params.sample));
-                        *write(&status) = Status {
-                            name: name(&path),
-                            error: None,
-                        };
-                        // While the plugin doesn't run, the oldest waiting one gives way.
-                        drop(incoming.force_push(Loaded {
-                            path,
-                            sample: Some(sample),
-                        }));
-                    }
-                    Err(error) => write(&status).error = Some(error),
-                }
+    /// Loads the sample in a file and puts it in the queue to the audio thread, after freeing
+    /// those the audio thread put out; the project notes its path. A file that can't be loaded
+    /// keeps the sample before and says why.
+    pub fn load(&self, path: &Path) {
+        while self.outgoing.pop().is_some() {}
+        match load(path) {
+            Ok(sample) => {
+                let path = path.to_string_lossy().into_owned();
+                path.clone_into(&mut write(&self.params.sample));
+                *write(&self.status) = Status {
+                    name: name(&path),
+                    error: None,
+                };
+                // While the plugin doesn't run, the oldest waiting one gives way.
+                drop(self.incoming.force_push(Loaded {
+                    path,
+                    sample: Some(sample),
+                }));
             }
-        })
+            Err(error) => write(&self.status).error = Some(error),
+        }
+    }
+}
+
+impl Handover {
+    /// The loader of the window, which notes the samples it loads in the parameters.
+    #[must_use]
+    pub fn loader(&self, params: Arc<CodyKickParams>) -> Loader {
+        Loader {
+            params,
+            incoming: self.incoming.clone(),
+            outgoing: self.outgoing.clone(),
+            status: self.status.clone(),
+        }
     }
 
     /// Puts a sample into the engine and gives back the one before, with their paths.
@@ -135,9 +149,8 @@ impl Handover {
         }
     }
 
-    /// On the audio thread, at the start of a block: puts the samples loaded in the background
-    /// into the engine and the ones before into the queue to the background thread, without
-    /// allocating, freeing or locking.
+    /// On the audio thread, at the start of a block: puts the samples loaded into the engine and
+    /// the ones before into the queue to the loader, without allocating, freeing or locking.
     pub fn take(&mut self, engine: &mut Engine) {
         if let Some(spent) = self.pending.take()
             && let Err(spent) = self.outgoing.push(spent)
@@ -193,7 +206,7 @@ mod tests {
     use cody_kick_core::engine::Engine;
     use cody_kick_core::i18n::{Lang, SampleError};
 
-    use super::{Handover, Task};
+    use super::Handover;
     use crate::CodyKickParams;
 
     /// A WAV file of one channel at 48 kHz, 16 bits, with some frames at half the level.
@@ -225,21 +238,17 @@ mod tests {
         path
     }
 
-    fn text(path: &std::path::Path) -> String {
-        path.to_string_lossy().into_owned()
-    }
-
     #[test]
     fn samples_go_to_the_engine_and_back() {
         let params = Arc::new(CodyKickParams::new(Lang::En));
         let mut handover = Handover::default();
         let mut engine = Engine::new(48_000.0);
-        let execute = handover.executor(params.clone());
+        let loader = handover.loader(params.clone());
         let first = wav("first.wav", 10);
-        execute(Task::Load(text(&first)));
+        loader.load(&first);
         // The project names it, the window shows it, the engine gets it at the next block.
-        assert_eq!(*read(&params.sample), text(&first));
-        assert_eq!(read(&handover.status()).name, "first.wav");
+        assert_eq!(*read(&params.sample), first.to_string_lossy());
+        assert_eq!(loader.status().name, "first.wav");
         assert_eq!(engine.sample(), None);
         handover.take(&mut engine);
         assert_eq!(
@@ -247,7 +256,7 @@ mod tests {
             Some(10)
         );
         // The next one puts the first out, which the background frees with its next load.
-        execute(Task::Load(text(&wav("second.wav", 20))));
+        loader.load(&wav("second.wav", 20));
         handover.take(&mut engine);
         assert_eq!(
             engine.sample().map(|sample| sample.frames().len()),
@@ -255,14 +264,14 @@ mod tests {
         );
         assert_eq!(handover.outgoing.len(), 1);
         // A file that can't be loaded keeps the sample and says why.
-        execute(Task::Load(text(&first.with_file_name("missing.wav"))));
+        loader.load(&first.with_file_name("missing.wav"));
         assert!(handover.outgoing.is_empty());
         handover.take(&mut engine);
         assert_eq!(
             engine.sample().map(|sample| sample.frames().len()),
             Some(20)
         );
-        let status = read(&handover.status()).clone();
+        let status = loader.status();
         assert_eq!(status.name, "second.wav");
         assert_eq!(status.error, Some(SampleError::ReadFailed));
     }
@@ -272,8 +281,7 @@ mod tests {
         let params = Arc::new(CodyKickParams::new(Lang::En));
         let mut handover = Handover::default();
         let mut engine = Engine::new(48_000.0);
-        let execute = handover.executor(params);
-        execute(Task::Load(text(&wav("one.wav", 4))));
+        handover.loader(params).load(&wav("one.wav", 4));
         // Nobody frees what the audio thread put out: the queue is full.
         for _ in 0..super::QUEUE {
             let spent = super::Loaded {
@@ -289,7 +297,7 @@ mod tests {
         assert!(handover.pending.is_some());
         // While it waits, no other sample goes in.
         handover.incoming.force_push(super::Loaded {
-            path: text(&wav("two.wav", 6)),
+            path: wav("two.wav", 6).to_string_lossy().into_owned(),
             sample: Some(
                 cody_kick_core::sample::Sample::decode(&std::fs::read(wav("two.wav", 6)).unwrap())
                     .unwrap(),
@@ -307,24 +315,25 @@ mod tests {
 
     #[test]
     fn the_project_names_the_sample_it_loads_when_it_starts() {
-        let params = CodyKickParams::new(Lang::De);
+        let params = Arc::new(CodyKickParams::new(Lang::De));
         let mut handover = Handover::default();
+        let loader = handover.loader(params.clone());
         let mut engine = Engine::new(48_000.0);
         // No sample: nothing to do.
         handover.settle(&mut engine, &params);
         assert_eq!(engine.sample(), None);
-        let path = text(&wav("saved.wav", 8));
+        let path = wav("saved.wav", 8).to_string_lossy().into_owned();
         path.clone_into(&mut write(&params.sample));
         handover.settle(&mut engine, &params);
         assert_eq!(engine.sample().map(|sample| sample.frames().len()), Some(8));
-        assert_eq!(read(&handover.status()).name, "saved.wav");
+        assert_eq!(loader.status().name, "saved.wav");
         // A file that is gone leaves the punch without a sample but the project with its path.
         let gone = path.replace("saved.wav", "gone.wav");
         gone.clone_into(&mut write(&params.sample));
         handover.settle(&mut engine, &params);
         assert_eq!(engine.sample(), None);
         assert_eq!(*read(&params.sample), gone);
-        let status = read(&handover.status()).clone();
+        let status = loader.status();
         assert_eq!(
             (status.name.as_str(), status.error),
             ("gone.wav", Some(SampleError::ReadFailed))

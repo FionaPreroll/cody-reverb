@@ -2,10 +2,10 @@
 //! e.g. a sample, after AudioRef's.
 //!
 //! The dialog must not hold up the host. On Windows and Linux it runs on a thread of its own,
-//! which also reads or writes the file and hands the outcome to the window through a mutex the
-//! window looks at in each frame; the window's thread goes on drawing. The thread is joined when
-//! the window is freed, so it never outlives the library: if the dialog is still open then, the
-//! host waits until it is closed.
+//! which also reads or writes the file, or loads the file picked, and hands the outcome to the
+//! window through a mutex the window looks at in each frame; the window's thread goes on drawing.
+//! The thread is joined when the window is freed, so it never outlives the library: if the dialog
+//! is still open then, the host waits until it is closed.
 //!
 //! On macOS the system shows dialogs only from the main thread, which the window runs on: there
 //! the dialog is modal, as usual on macOS. It must not run inside a frame, though: baseview holds
@@ -15,7 +15,7 @@
 //! is over, as the main thread's next task.
 
 use std::io::Read as _;
-use std::path::{Path, PathBuf};
+use std::path::Path;
 use std::sync::{Arc, Mutex, PoisonError};
 #[cfg(not(target_os = "macos"))]
 use std::thread::{self, JoinHandle};
@@ -30,8 +30,6 @@ pub enum Outcome {
     Loaded(String),
     /// A preset file was written.
     Saved,
-    /// A file was picked, for the plugin to load.
-    Picked(PathBuf),
     /// Reading or writing failed.
     Failed(Message),
 }
@@ -133,12 +131,25 @@ impl Dialog {
     }
 
     /// Opens the dialog that picks a file for the plugin to load, with a title and a filter of
-    /// the extensions it reads, unless one is open already: its outcome is the file's path.
-    pub fn pick(&self, title: &str, filter: &str, extensions: &[&str]) {
+    /// the extensions it reads, unless one is open already, and hands the file to `load` where
+    /// the dialog runs: on its thread on Windows and Linux, so the window goes on drawing while
+    /// the file loads. The plugin shows what it loaded itself: the dialog has no outcome then.
+    pub fn pick(
+        &self,
+        title: &str,
+        filter: &str,
+        extensions: &[&str],
+        load: impl FnOnce(&Path) + Send + 'static,
+    ) {
         let dialog = rfd::FileDialog::new()
             .set_title(title)
             .add_filter(filter, extensions);
-        self.run(move || dialog.pick_file().map(Outcome::Picked));
+        self.run(move || {
+            if let Some(path) = dialog.pick_file() {
+                load(&path);
+            }
+            None
+        });
     }
 
     /// Runs a dialog and what it does with the file, unless a dialog is open already.

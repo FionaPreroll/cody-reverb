@@ -2,9 +2,9 @@
 //! through nih-plug.
 //!
 //! This crate only translates between nih-plug and `cody-kick-core`: the host's parameters, its
-//! tempo and its notes, and the files of the punch's samples, which it reads in the background
-//! and hands to the audio thread without locks (`sample`); everything that can be tested without
-//! a host lives there. clap-validator and pluginval check the hosts' side in CI, see
+//! tempo and its notes, and the files of the punch's samples, which it reads outside the audio
+//! thread and hands to it without locks (`sample`); everything that can be tested without a host
+//! lives there. clap-validator and pluginval check the hosts' side in CI, see
 //! `docs/DEVELOPMENT.md`.
 
 // The macros of vst3-sys, which nih_export_vst3! expands, end expressions with a semicolon:
@@ -30,7 +30,7 @@ use cody_kick_core::model::{MODEL, NAME};
 use cody_kick_core::random::Locks;
 use nih_plug::prelude::*;
 
-use crate::sample::{Handover, Task};
+use crate::sample::Handover;
 
 pub mod editor;
 pub mod sample;
@@ -196,19 +196,18 @@ impl Plugin for CodyKick {
     const MIDI_INPUT: MidiConfig = MidiConfig::Basic;
 
     type SysExMessage = ();
-    /// Loading a sample, which reads a file and allocates.
-    type BackgroundTask = Task;
+    // Not for the samples, see `sample`.
+    type BackgroundTask = ();
 
     fn params(&self) -> Arc<dyn Params> {
         self.params.clone()
     }
 
-    fn task_executor(&mut self) -> TaskExecutor<Self> {
-        self.samples.executor(self.params.clone())
-    }
-
-    fn editor(&mut self, async_executor: AsyncExecutor<Self>) -> Option<Box<dyn Editor>> {
-        editor::create(self.params.clone(), self.samples.status(), async_executor)
+    fn editor(&mut self, _async_executor: AsyncExecutor<Self>) -> Option<Box<dyn Editor>> {
+        editor::create(
+            self.params.clone(),
+            self.samples.loader(self.params.clone()),
+        )
     }
 
     fn initialize(

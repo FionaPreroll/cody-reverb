@@ -6,14 +6,13 @@
 //!
 //! Only showing and setting parameters: the sliders are nih-plug's, the curve's handles set the
 //! same parameters with the same gestures. The punch's section has a button that picks a sample's
-//! file, which the background thread loads (`crate::sample`), and shows its name.
+//! file, which the dialog's thread loads (`crate::sample`), and shows its name.
 
-use std::sync::{Arc, RwLock};
-use std::time::{Duration, Instant};
+use std::sync::Arc;
+use std::time::Duration;
 
-use cody_glue::read;
 use cody_gui::about::About;
-use cody_gui::browse::{Dialog, Outcome};
+use cody_gui::browse::Dialog;
 use cody_gui::curve_editor::{self, Editable, Shade};
 use cody_gui::window::{self, Window};
 use cody_gui::{theme, widgets};
@@ -21,11 +20,11 @@ use cody_kick_core::about::{LIBRARIES, SOURCES};
 use cody_kick_core::engine::Settings;
 use cody_kick_core::i18n::{Lang, Param, Text};
 use cody_kick_core::sample::EXTENSIONS;
-use nih_plug::prelude::{AsyncExecutor, Editor, ParamSetter, Plugin as _};
+use nih_plug::prelude::{Editor, ParamSetter, Plugin as _};
 use nih_plug_egui::create_egui_editor;
 use nih_plug_egui::egui::{self, Color32, Stroke, Vec2};
 
-use crate::sample::{Status, Task};
+use crate::sample::Loader;
 use crate::{CodyKick, CodyKickParams};
 
 /// The size of the window, in logical pixels.
@@ -33,9 +32,6 @@ pub const SIZE: (u32, u32) = (900, 830);
 
 /// How often the window draws again while the dialog is open or a sample loads.
 const POLL: Duration = Duration::from_millis(100);
-
-/// How long the window draws again after it asked for a sample.
-const LOADING: Duration = Duration::from_secs(3);
 
 /// The tabs of the window, by their names.
 const TABS: [Text; 3] = [Text::Kick, Text::Curve, Text::Distortion];
@@ -52,23 +48,16 @@ struct State {
     samples: Samples,
 }
 
-/// The punch's sample, as the window sees it: the dialog that picks its file, what it shows of
-/// it, and the background thread that loads it.
+/// The punch's sample, as the window sees it: the dialog that picks its file and the loader that
+/// loads it on the dialog's thread and tells what it loaded.
 struct Samples {
     dialog: Dialog,
-    status: Arc<RwLock<Status>>,
-    executor: AsyncExecutor<CodyKick>,
-    /// When the window last asked for a sample.
-    asked: Option<Instant>,
+    loader: Loader,
 }
 
 /// The window of the plugin, for nih-plug.
 #[must_use]
-pub fn create(
-    params: Arc<CodyKickParams>,
-    status: Arc<RwLock<Status>>,
-    executor: AsyncExecutor<CodyKick>,
-) -> Option<Box<dyn Editor>> {
+pub fn create(params: Arc<CodyKickParams>, loader: Loader) -> Option<Box<dyn Editor>> {
     let egui_state = params.editor_state.clone();
     create_egui_editor(
         egui_state,
@@ -77,9 +66,7 @@ pub fn create(
             window: Window::default(),
             samples: Samples {
                 dialog: Dialog::default(),
-                status,
-                executor,
-                asked: None,
+                loader,
             },
         },
         |ctx, _| theme::apply(ctx),
@@ -98,13 +85,8 @@ fn draw(ctx: &egui::Context, setter: &ParamSetter, state: &mut State) {
         libraries: &LIBRARIES,
         sources: &SOURCES,
     };
-    let samples = &mut state.samples;
-    if let Some(Outcome::Picked(path)) = samples.dialog.take() {
-        let path = path.to_string_lossy().into_owned();
-        samples.executor.execute_background(Task::Load(path));
-        samples.asked = Some(Instant::now());
-    }
-    if samples.dialog.is_open() || samples.asked.is_some_and(|at| at.elapsed() < LOADING) {
+    // The dialog stays open until the sample is loaded.
+    if state.samples.dialog.is_open() {
         ctx.request_repaint_after(POLL);
     }
     let samples = &state.samples;
@@ -250,14 +232,16 @@ fn kick(ui: &mut egui::Ui, setter: &ParamSetter, params: &CodyKickParams, sample
 /// The punch's sample: the button that picks its file, its name, and why the last one couldn't
 /// be loaded.
 fn sample(ui: &mut egui::Ui, lang: Lang, samples: &Samples) {
-    let status = read(&samples.status).clone();
+    let status = samples.loader.status();
     ui.add_space(6.0);
     ui.horizontal(|ui| {
         if ui.button(Text::LoadSample.get(lang)).clicked() {
+            let loader = samples.loader.clone();
             samples.dialog.pick(
                 Text::LoadSampleTitle.get(lang),
                 Text::SampleFiles.get(lang),
                 &EXTENSIONS,
+                move |path| loader.load(path),
             );
         }
         let name = if status.name.is_empty() {

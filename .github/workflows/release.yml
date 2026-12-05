@@ -1,11 +1,11 @@
 name: Plugin bundles and releases
-# The VST3 and CLAP bundles of the plugins, Cody Reverb and Cody Cut, for Linux (x86_64), Windows
-# (x86_64) and macOS (one universal bundle for Intel and Apple silicon), each built, tested and
-# checked on its system: the CLAP bundles with clap-validator, the VST3 bundles with pluginval. For each commit on main, they
-# replace the files of the pre-release "snapshot", whose tag moves to that commit. A version tag,
-# e.g. v0.1.0, publishes them as the release of that version, with the version's section of
-# CHANGELOG.md as notes, see Changelog and versions in docs/DEVELOPMENT.md. Pull requests only
-# build and check them, so a change that breaks them shows before it is merged.
+# The VST3 and CLAP bundles of the plugins, Cody Reverb, Cody Cut and Cody Kick, for Linux (x86_64),
+# Windows (x86_64) and macOS (one universal bundle for Intel and Apple silicon), each built, tested
+# and checked on its system: the CLAP bundles with clap-validator, the VST3 bundles with pluginval.
+# For each commit on main, they replace the files of the pre-release "snapshot", whose tag moves to
+# that commit. A version tag, e.g. v0.1.0, publishes them as the release of that version, with the
+# version's section of CHANGELOG.md as notes, see Changelog and versions in docs/DEVELOPMENT.md.
+# Pull requests only build and check them, so a change that breaks them shows before it is merged.
 #
 # The pre-release "snapshot" changes, so release immutability must stay off (Settings, General,
 # Releases). An immutable release takes no new files, its tag doesn't move, and GitHub never lets
