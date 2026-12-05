@@ -1,6 +1,6 @@
 # Architecture
 
-How the plugins of the suite are built inside: their crates, their threads, the path of the signal and the window. [Cody Cut](#cody-cut), the breakbeat cutter, has a section of its own at the end. So far Cody Reverb is the reverb with its pre-delay, echoes and ducking, four effects in an order of the user's choice, an EQ before and after them, dry/wet, wet level, output level and bypass, a window for all of it, and presets with a randomizer.
+How the plugins of the suite are built inside: their crates, their threads, the path of the signal and the window. [Cody Cut](#cody-cut), the breakbeat cutter, and [Cody Kick](#cody-kick), the kick drum synthesizer, have sections of their own at the end. So far Cody Reverb is the reverb with its pre-delay, echoes and ducking, four effects in an order of the user's choice, an EQ before and after them, dry/wet, wet level, output level and bypass, a window for all of it, and presets with a randomizer.
 
 ## Crates
 
@@ -10,12 +10,13 @@ How the plugins of the suite are built inside: their crates, their threads, the 
 | `crates/cody-model` | What the plugins of the suite share beyond their signal processing, as plain Rust: the languages and the texts they share (`i18n`), the specs of parameters with their units and how their values read as text (`spec`), the presets as JSON files (`preset`), the randomizer with its locks (`random`) and the checks of their fuzz targets (`fuzz`). Presets and randomizer work on a plugin's parameters by their indices, through the trait `model::Model`, which each core implements once. | `cody-dsp`, serde, serde_json |
 | `crates/cody-reverb-core` | The logic as plain Rust: the reverb (`reverb`), the settings of the effects and the EQs from the parameters (`effects`, `eq`), the chain with its order (`chain`), the processing of the plugin (`engine`), the specs of its parameters (`params`), its texts (`i18n`), what the about window lists (`about`), its model for the shared code (`model`), its presets and their format (`preset`, `factory`), the ranges of its randomizer and its locks (`random`), the entry points of the fuzz targets (`fuzz`) and the reverb's impulse response (`analysis`). | `cody-dsp`, `cody-model`; serde and serde_json, for the locks; no crate with plugin APIs, GUI or I/O, `make lint` checks it |
 | `crates/cody-cut-core` | The logic of Cody Cut, a breakbeat cutter, as plain Rust: the plan of the cuts of a phrase from the settings, the seed and the phrase's number, in three styles after Nick Collins' `BBCut`, with the effects of each cut (`plan`), the processing, which records the input and plays the cuts of the plan in time with the host, the keys that cut, roll and reverse by MIDI, and the snapping of cuts to the transients the onset detector finds (`engine`), the blocks of the cut plan that the window draws (`view`), the specs of its parameters (`params`), its texts (`i18n`), what the about window lists (`about`), its model for the shared code (`model`), its factory presets (`factory`), the ranges of its randomizer and its locks (`random`) and the entry points of the fuzz targets (`fuzz`). | `cody-dsp`, `cody-model`; serde and serde_json, for the locks; no crate with plugin APIs, GUI or I/O, `make lint` checks it |
-| `crates/cody-kick-core` | The logic of Cody Kick, a kick drum synthesizer, as plain Rust: the kick, struck by MIDI notes, with its pitch along a curve of five points into a tail in the key struck, its level, its punch, up to four stages of distortion and a reverse bass that swells into the next beat in the host's tempo (`engine`), the specs of its parameters (`params`), its texts (`i18n`), what the about window lists (`about`), its model for the shared code (`model`), its factory presets (`factory`), the ranges of its randomizer and its locks (`random`) and the entry points of the fuzz targets (`fuzz`). Its plugin follows in a later change. | `cody-dsp`, `cody-model`; serde and serde_json, for the locks; no crate with plugin APIs, GUI or I/O, `make lint` checks it |
+| `crates/cody-kick-core` | The logic of Cody Kick, a kick drum synthesizer, as plain Rust: the kick, struck by MIDI notes, with its pitch along a curve of five points into a tail in the key struck, its level, its punch, up to four stages of distortion and a reverse bass that swells into the next beat in the host's tempo (`engine`), the specs of its parameters (`params`), its texts (`i18n`), what the about window lists (`about`), its model for the shared code (`model`), its factory presets (`factory`), the ranges of its randomizer and its locks (`random`) and the entry points of the fuzz targets (`fuzz`). | `cody-dsp`, `cody-model`; serde and serde_json, for the locks; no crate with plugin APIs, GUI or I/O, `make lint` checks it |
 | `crates/cody-glue` | The translation between nih-plug and a plugin's model that the plugins of the suite share: the macro `params!`, which makes a plugin's host parameters from its parameter table, with the IDs nih-plug's `#[derive(Params)]` reads, the size of the window, the locks and the name of the last preset that the project saves, and the functions that read them by the core's parameters; nih-plug's parameters for the specs of `cody-model` (`HostParam`); what the window needs of them (`Host`); where the host's transport stands, which the audio thread leaves for the window (`Playhead`); and the language of the system (`system_lang`). | `cody-model`, nih-plug, nih_plug_egui, sys-locale; no plugin's core, `make lint` checks it |
-| `crates/cody-gui` | The parts of the window that the plugins of the suite share, with egui: the look (`theme`), the frame with the header, the tabs, the presets and the about window (`window`), the presets with the dialog for their files (`presets`, `browse`), the about window (`about`), and the rows of parameters with their locks and the curves of EQs (`widgets`). A plugin hands over its parameters by their indices in its model, through the trait `Host` of `cody-glue`, and draws its tabs itself. | `cody-dsp`, `cody-glue`, `cody-model`, nih-plug, nih_plug_egui, rfd; dispatch2 on macOS; no plugin's core, `make lint` checks it |
+| `crates/cody-gui` | The parts of the window that the plugins of the suite share, with egui: the look (`theme`), the frame with the header, the tabs, the presets and the about window (`window`), the presets with the dialog for their files (`presets`, `browse`), the about window (`about`), the rows and tables of parameters with their locks and the curves of EQs (`widgets`), and an editor that drags the points of curves by the mouse (`curve_editor`). A plugin hands over its parameters by their indices in its model, through the trait `Host` of `cody-glue`, and draws its tabs itself. | `cody-dsp`, `cody-glue`, `cody-model`, nih-plug, nih_plug_egui, rfd; dispatch2 on macOS; no plugin's core, `make lint` checks it |
 | `crates/cody-reverb` | The plugin: nih-plug, the table of the host parameters, from which `cody_glue::params!` makes them, and the tabs of the window (`editor`) in the frame of `cody-gui`. | `cody-reverb-core`, `cody-glue`, `cody-gui`, nih-plug, nih_plug_egui |
 | `crates/cody-cut` | Cody Cut as a plugin: nih-plug, the table of its host parameters, the host's transport and notes for the core, and the tabs of the window with the cut plan (`editor`) in the frame of `cody-gui`. | `cody-cut-core`, `cody-dsp`, `cody-glue`, `cody-gui`, nih-plug, nih_plug_egui |
-| `xtask` | The bundler, `cargo xtask bundle -p cody-reverb -p cody-cut --release`, and the offline rendering, measuring and benchmarking of the sound, `cargo xtask render`, `measure` and `bench`, see [DEVELOPMENT.md](DEVELOPMENT.md#rendering-and-measuring). | nih-plug's xtask, `cody-reverb-core`, `cody-dsp`, hound, anyhow |
+| `crates/cody-kick` | Cody Kick as a plugin: nih-plug, the table of its host parameters, the host's tempo and notes for the core, and the tabs of the window with the pitch curve (`editor`) in the frame of `cody-gui`. | `cody-kick-core`, `cody-dsp`, `cody-glue`, `cody-gui`, nih-plug, nih_plug_egui |
+| `xtask` | The bundler, `cargo xtask bundle -p cody-reverb -p cody-cut -p cody-kick --release`, and the offline rendering, measuring and benchmarking of the sound, `cargo xtask render`, `measure` and `bench`, see [DEVELOPMENT.md](DEVELOPMENT.md#rendering-and-measuring). | nih-plug's xtask, `cody-reverb-core`, `cody-dsp`, hound, anyhow |
 
 `cody-dsp`, `cody-model`, `cody-glue` and the cores can be tested without a host, to 100 % of their lines and functions. The plugin crates only translate between nih-plug and their core. Further plugins of the suite get a core and a plugin crate of their own and share `cody-dsp`, `cody-model`, `cody-glue` and `cody-gui`; a core depends, of the workspace's crates, only on the shared ones, never on another plugin's core.
 
@@ -226,3 +227,68 @@ Presets, their files and the randomizer work as Cody Reverb's, with the format `
 | `fx_crush_bits`, `fx_crush_rate` | Crush bits, Bitcrusher Bits; Crush rate, Bitcrusher Rate | 2 to 16 bits; 1 to 22.05 kHz, logarithmic | 6 bits; 8 kHz |
 
 Its IDs, `CLAP_ID` and `VST3_CLASS_ID` in `crates/cody-cut`, never change.
+
+## Cody Kick
+
+Cody Kick, a kick drum synthesizer, is made of the same parts: its logic in `crates/cody-kick-core`, its plugin in `crates/cody-kick`, and the shared crates. It is described here as far as it differs from Cody Reverb.
+
+### The signal
+
+An instrument: MIDI notes in, stereo out, the same on both channels, with a latency of 0 samples. The engine (`cody_kick_core::engine::Engine`) plays one kick at a time; a new note cuts the kick before, which fades out over 3 ms, and note-offs don't end a kick.
+
+```text
+note ─┬─ oscillator: pitch curve, level ─────┬─ stages 1 to 4 (left) ──┬─ + ─ level ─ bypass ─ out (both channels)
+      ├─ punch: click or noise ─ (distorted) ┘                         │
+      │                        └─ (past) ──────────────────────────────┤
+      └─ reverse bass: swell into the next beat ─ stages 1 to 4 (right) ┘ ducked by the kick
+```
+
+1. **Kick:** an oscillator (`cody_dsp::osc`) with a sine, triangle, saw or square wave, whose steps and corners the polyBLEP and polyBLAMP round off (Välimäki and Huovilainen 2007; Esqueda, Välimäki and Bilbao 2016), so the high start of a kick doesn't fold back. Its pitch follows the pitch curve (`cody_dsp::curve`): from the start pitch through five points, each reached in its time along its bend, into the tail, whose note is the key struck, moved by the tuning; its level follows attack, hold and decay with its bend. A softly struck key plays softer by the velocity's share.
+2. **Punch:** a click, a short sine at the punch's tone, or noise in a band around it, which falls by 60 dB in the punch's decay; added after the distortion, or before it if distorted. The kind Sample plays nothing yet.
+3. **Distortion:** up to four stages in series, each the suite's distortion (`cody_dsp::effects::distortion`) with its drive and hardness, a low cut before and a high cut after it, at four times the sample rate with halfband filters and antiderivative antialiasing, as in Cody Reverb.
+4. **Reverse bass:** after each kick, a tone at the tail's pitch, moved by its own pitch, swells along its bend from a share of a beat before the next beat into it, in the host's tempo, or 120 beats per minute while the host gives none, and ends there in 3 ms, as a reversed tail does; the next kick cuts it as well. It goes through the other channel of the same stages, so it is distorted alike without mixing with the kick before, and the kick's level lowers it by the ducking.
+5. **Output level and bypass,** each faded.
+
+Times are in seconds or beats of the host's tempo, frequencies in Hz, so Cody Kick sounds the same at every sample rate, which the tests check at 44.1, 48, 96 and 192 kHz. While a kick, its punch or a reverse bass still sounds or is to come, it tells the host to keep it running, as a reverse bass may follow a silence; otherwise the host may let it sleep until the next note.
+
+### The window
+
+The window (`crates/cody-kick/src/editor.rs`) has the same frame as Cody Reverb's, three tabs and the about window:
+
+- **Kick:** the pitch curve, and the tone (tuning, wave, velocity, output), the punch, the level and the reverse bass.
+- **Curve:** the pitch curve, and its start and points in a table, a row for each with its time, pitch and bend.
+- **Distortion:** the four stages.
+
+The pitch curve (`cody_gui::curve_editor`) is drawn from the parameters over the level: a circle at the start and at each point moves it, its time to the side and its pitch up and down, a diamond halfway along each way bends it, and a double click resets either; each drag is one automation gesture of the parameters it moves. The time runs on a square-root axis, so the first milliseconds get room, over the shortest span that holds the curve and the level, which stays while a point is dragged. The editor knows the curve only by the indices of its parameters in the model, so other plugins of the suite can use it.
+
+### Presets and parameters
+
+Presets, their files and the randomizer work as Cody Reverb's, with the format `cody-kick-preset`, seven factory presets (`cody_kick_core::factory`), and the fuzz targets `kick_preset_file` and `kick_saved_locks`. The randomizer leaves the output level, the bypass, the tuning, the velocity, the pitch of the last point, which is the tail's, and that of the reverse bass alone, and picks a click or noise as punch.
+
+| ID | Name (English, German) | Range | Default |
+|---|---|---|---|
+| `output` | Output, Ausgang | −24 to +12 dB | 0 dB |
+| `bypass` | Bypass, Umgehen | on, off; the host's bypass | off |
+| `tune` | Tune, Stimmung | −24 to +24 semitones | 0 |
+| `velocity` | Velocity, Anschlag | 0 to 100 % | 50 % |
+| `wave` | Wave, Wellenform | Sine, Triangle, Saw, Square | Sine |
+| `pitch_start` | Start pitch, Starttonhöhe | 0 to 72 semitones above the tail | 48 |
+| `pitch_1_time` to `pitch_5_time` | Point 1 time, Punkt 1 Zeit, … | 0.1 to 2000 ms, logarithmic | 3, 12, 30, 60, 120 ms |
+| `pitch_1_value` to `pitch_5_value` | Point 1 pitch, Punkt 1 Tonhöhe, … | −12 to 72 semitones above the tail | 30, 18, 9, 3, 0 |
+| `pitch_1_bend` to `pitch_5_bend` | Point 1 bend, Punkt 1 Biegung, … | −100 to 100 % | 50, 40, 30, 20, 20 % |
+| `amp_attack`, `amp_hold`, `amp_decay` | Attack, Anstieg; Hold, Halten; Decay, Abklingen | 0.05 to 50 ms, logarithmic; 0 to 2000 ms; 10 to 5000 ms, logarithmic | 0.5 ms; 150 ms; 400 ms |
+| `amp_bend` | Decay bend, Abkling-Biegung | −100 to 100 % | 30 % |
+| `punch` | Punch, Punch | Click, Noise, Sample | Click |
+| `punch_level`, `punch_decay`, `punch_tone` | Punch level, Punch-Pegel; Punch decay, Punch-Abklingen; Punch tone, Punch-Klang | 0 to 100 %; 1 to 100 ms, logarithmic; 200 Hz to 16 kHz, logarithmic | 40 %; 12 ms; 3 kHz |
+| `punch_distort` | Punch distorted, Punch verzerrt | on, off | off |
+| `dist_1_on` to `dist_4_on` | Stage 1, Stufe 1, … | on, off | on, off, off, off |
+| `dist_1_drive` to `dist_4_drive` | Stage 1 drive, Stufe 1 Stärke, … | 0 to 36 dB | 18, 12, 12, 12 dB |
+| `dist_1_hardness` to `dist_4_hardness` | Stage 1 hardness, Stufe 1 Härte, … | 0 to 100 % | 30, 50, 50, 50 % |
+| `dist_1_low_cut` to `dist_4_low_cut` | Stage 1 low cut, Stufe 1 Hochpass, … | 20 Hz (off) to 2 kHz, logarithmic | 20 Hz |
+| `dist_1_high_cut` to `dist_4_high_cut` | Stage 1 high cut, Stufe 1 Tiefpass, … | 1 kHz to 20 kHz (off), logarithmic | 20 kHz |
+| `rb_on` | Reverse bass, Reverse Bass | on, off | off |
+| `rb_level`, `rb_length` | Reverse bass level, Reverse-Bass-Pegel; Reverse bass length, Reverse-Bass-Länge | 0 to 100 %; 12.5 to 75 % of a beat | 70 %; 50 % |
+| `rb_pitch`, `rb_bend` | Reverse bass pitch, Reverse-Bass-Tonhöhe; Reverse bass bend, Reverse-Bass-Biegung | −24 to +24 semitones from the tail; −100 to 100 % | 0; −50 % |
+| `rb_duck` | Reverse bass ducking, Reverse-Bass-Ducking | 0 to 100 % | 100 % |
+
+Its IDs, `CLAP_ID` and `VST3_CLASS_ID` in `crates/cody-kick`, never change.

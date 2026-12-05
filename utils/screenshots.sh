@@ -3,7 +3,7 @@
 # runs as a standalone program (screenshots/) on Xvfb, drawn by Mesa's software OpenGL; xdotool
 # clicks through the tabs and opens the about window, and ImageMagick's import takes the pictures,
 # in English and in German: Cody Reverb's as en-main.png and so on, Cody Cut's as en-cut-cuts.png
-# and so on.
+# and Cody Kick's as en-kick-kick.png and so on.
 #
 # Usage: utils/screenshots.sh [directory], by default target/screenshots.
 # Needs the libraries and tools from: utils/install-linux-deps.sh --screenshots
@@ -20,6 +20,8 @@ out=$(realpath -m "${1:-$root/target/screenshots}")
 DETAILS_TAB=(287 18)
 EQ_TAB=(391 18)
 CUT_EFFECTS_TAB=(262 18)
+KICK_CURVE_TAB=(270 18)
+KICK_DISTORTION_TAB=(374 18)
 ABOUT_BUTTON=(840 18)
 
 # Outside Xvfb: prepare the copy of nih-plug, build the program and run this script again on Xvfb.
@@ -132,3 +134,6 @@ pictures cody-reverb-screenshots 'Cody Reverb' \
     main - - details "${DETAILS_TAB[@]}" eq "${EQ_TAB[@]}" about "${ABOUT_BUTTON[@]}"
 pictures cody-cut-screenshots 'Cody Cut' \
     cut-cuts - - cut-effects "${CUT_EFFECTS_TAB[@]}" cut-about "${ABOUT_BUTTON[@]}"
+pictures cody-kick-screenshots 'Cody Kick' \
+    kick-kick - - kick-curve "${KICK_CURVE_TAB[@]}" kick-distortion "${KICK_DISTORTION_TAB[@]}" \
+    kick-about "${ABOUT_BUTTON[@]}"

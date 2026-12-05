@@ -391,6 +391,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "cody-kick"
+version = "0.1.0"
+dependencies = [
+ "cody-dsp",
+ "cody-glue",
+ "cody-gui",
+ "cody-kick-core",
+ "nih_plug",
+ "nih_plug_egui",
+]
+
+[[package]]
 name = "cody-kick-core"
 version = "0.1.0"
 dependencies = [

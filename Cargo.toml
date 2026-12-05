@@ -12,6 +12,7 @@
 # - crates/cody-cut-core: Cody Cut's logic, a breakbeat cutter, without plugin APIs, GUI or I/O
 # - crates/cody-cut: Cody Cut as a plugin, through nih-plug
 # - crates/cody-kick-core: Cody Kick's logic, a kick drum synthesizer, without plugin APIs, GUI or I/O
+# - crates/cody-kick: Cody Kick as a plugin, through nih-plug
 # - xtask: bundles the plugins as VST3 and CLAP
 [workspace]
 members = ["crates/*", "xtask"]
@@ -32,6 +33,7 @@ cody-cut-core = { path = "crates/cody-cut-core" }
 cody-dsp = { path = "crates/cody-dsp" }
 cody-glue = { path = "crates/cody-glue" }
 cody-gui = { path = "crates/cody-gui" }
+cody-kick-core = { path = "crates/cody-kick-core" }
 cody-model = { path = "crates/cody-model" }
 cody-reverb-core = { path = "crates/cody-reverb-core" }
 # nih-plug isn't on crates.io: the fork of AudioRef, pinned to a commit of its branch `main`, the

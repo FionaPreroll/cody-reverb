@@ -452,6 +452,135 @@ impl Choice for PunchKind {
     }
 }
 
+/// The texts of the window besides the parameters' names.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum Text {
+    /// The tab with the curve, the tone, the level, the punch and the reverse bass.
+    Kick,
+    /// The tab with the stages of the distortion.
+    Distortion,
+    /// The tab with the points of the pitch curve.
+    Curve,
+    /// The section of the tone: the tuning, the wave, the velocity and the output.
+    Tone,
+    /// The section of the level, and the level's curve in the legend.
+    Level,
+    /// The section of the punch.
+    Punch,
+    /// The section of the reverse bass.
+    ReverseBass,
+    /// The section of the pitch curve, and its curve in the legend.
+    PitchCurve,
+    /// The word before the number of a point of the pitch curve.
+    Point,
+    /// The row of the pitch curve's start in the table of its points.
+    Start,
+    /// The column of the points' times.
+    Time,
+    /// The column of the points' pitches.
+    Pitch,
+    /// The column of the bends of the ways to the points.
+    Bend,
+    /// How the curve is edited.
+    CurveHint,
+    /// What the keys do.
+    KeysHint,
+    /// What the plugin is, in the about window.
+    Description,
+}
+
+impl Text {
+    /// All texts.
+    pub const ALL: [Self; 16] = [
+        Self::Kick,
+        Self::Distortion,
+        Self::Curve,
+        Self::Tone,
+        Self::Level,
+        Self::Punch,
+        Self::ReverseBass,
+        Self::PitchCurve,
+        Self::Point,
+        Self::Start,
+        Self::Time,
+        Self::Pitch,
+        Self::Bend,
+        Self::CurveHint,
+        Self::KeysHint,
+        Self::Description,
+    ];
+
+    /// The text in a language.
+    #[must_use]
+    pub fn get(self, lang: Lang) -> &'static str {
+        match lang {
+            Lang::En => self.en(),
+            Lang::De => self.de(),
+        }
+    }
+
+    fn en(self) -> &'static str {
+        match self {
+            Self::Kick => "Kick",
+            Self::Distortion => "Distortion",
+            Self::Curve => "Curve",
+            Self::Tone => "Tone",
+            Self::Level => "Level",
+            Self::Punch => "Punch",
+            Self::ReverseBass => "Reverse bass",
+            Self::PitchCurve => "Pitch curve",
+            Self::Point => "Point",
+            Self::Start => "Start",
+            Self::Time => "Time",
+            Self::Pitch => "Pitch",
+            Self::Bend => "Bend",
+            Self::CurveHint => {
+                "Drag a circle to move a point of the pitch curve, a diamond to bend the way to \
+                 it. A double click resets it."
+            }
+            Self::KeysHint => {
+                "The key struck is the note of the tail; the tuning moves it. The pitch curve \
+                 counts in semitones above it."
+            }
+            Self::Description => {
+                "A kick drum synthesizer: a pitch curve into a tail in the key struck, a punch, up \
+                 to four stages of distortion and a reverse bass in the host's tempo."
+            }
+        }
+    }
+
+    fn de(self) -> &'static str {
+        match self {
+            Self::Kick => "Kick",
+            Self::Distortion => "Verzerrung",
+            Self::Curve => "Kurve",
+            Self::Tone => "Klang",
+            Self::Level => "Pegel",
+            Self::Punch => "Punch",
+            Self::ReverseBass => "Reverse Bass",
+            Self::PitchCurve => "Tonhöhenkurve",
+            Self::Point => "Punkt",
+            Self::Start => "Start",
+            Self::Time => "Zeit",
+            Self::Pitch => "Tonhöhe",
+            Self::Bend => "Biegung",
+            Self::CurveHint => {
+                "Ziehe einen Kreis, um einen Punkt der Tonhöhenkurve zu verschieben, eine Raute, \
+                 um den Weg zu ihm zu biegen. Ein Doppelklick setzt ihn zurück."
+            }
+            Self::KeysHint => {
+                "Die angeschlagene Taste ist der Ton des Ausklangs; die Stimmung verschiebt ihn. \
+                 Die Tonhöhenkurve zählt in Halbtönen darüber."
+            }
+            Self::Description => {
+                "Ein Kick-Synthesizer: eine Tonhöhenkurve in einen Ausklang im Ton der \
+                 angeschlagenen Taste, ein Punch, bis zu vier Stufen Verzerrung und ein Reverse \
+                 Bass im Tempo des Hosts."
+            }
+        }
+    }
+}
+
 /// The factory presets, with their names.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum Factory {
@@ -507,7 +636,7 @@ impl Factory {
 mod tests {
     use std::collections::HashSet;
 
-    use super::{Choice, Factory, Lang, Param, PunchKind, Wave};
+    use super::{Choice, Factory, Lang, Param, PunchKind, Text, Wave};
 
     /// Every name of a list is there and differs from the others, in each language.
     fn distinct(names: &[&str]) {
@@ -533,6 +662,14 @@ mod tests {
         assert_eq!(Wave::Saw.name(Lang::De), "Sägezahn");
         assert_eq!(PunchKind::Noise.name(Lang::De), "Rauschen");
         assert_eq!(Factory::Default.name(Lang::De), "Standard");
+    }
+
+    #[test]
+    fn every_text_of_the_window_is_in_every_language() {
+        for lang in Lang::ALL {
+            distinct(&Text::ALL.map(|text| text.get(lang)));
+        }
+        assert_eq!(Text::Curve.get(Lang::De), "Kurve");
     }
 
     #[test]

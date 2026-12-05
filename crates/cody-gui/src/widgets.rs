@@ -1,5 +1,5 @@
-//! The rows of parameters, each with its lock, name and slider or switch, the cards that group
-//! them, and the curves of EQs.
+//! The rows of parameters, each with its lock, name and slider or switch, the tables and cards
+//! that group them, and the curves of EQs.
 
 use cody_dsp::eq::{Settings, response_db};
 use cody_model::i18n::Window;
@@ -37,9 +37,8 @@ pub fn switch(ui: &mut egui::Ui, setter: &ParamSetter, param: &BoolParam, label:
     }
 }
 
-/// A row of a grid: the lock of a parameter that the randomizer sets, its name, and its slider or
-/// switch, for the parameter at an index of the plugin's model.
-pub fn row(ui: &mut egui::Ui, setter: &ParamSetter, host: &dyn Host, index: usize) {
+/// The lock of a parameter that the randomizer sets, or an empty cell for one it doesn't.
+fn lock(ui: &mut egui::Ui, host: &dyn Host, index: usize) {
     if host.model().random_range(index).is_some() {
         let mut locked = host.is_locked(index);
         if ui
@@ -50,9 +49,16 @@ pub fn row(ui: &mut egui::Ui, setter: &ParamSetter, host: &dyn Host, index: usiz
             host.set_locked(index, locked);
         }
     } else {
-        ui.label("");
+        // As large as a lock, which egui's checkbox makes at least as large as a widget is high,
+        // so the sliders of a table stay in line.
+        let spacing = ui.spacing();
+        let size = Vec2::splat(spacing.interact_size.y.max(spacing.icon_width));
+        ui.allocate_exact_size(size, egui::Sense::hover());
     }
-    ui.label(host.name(index));
+}
+
+/// The slider or switch of the parameter at an index of the plugin's model.
+fn control(ui: &mut egui::Ui, setter: &ParamSetter, host: &dyn Host, index: usize) {
     if let Some(float) = host.float(index) {
         ui.add(ParamSlider::for_param(float, setter).with_width(SLIDER_WIDTH));
     } else if let Some(choice) = host.choice(index) {
@@ -60,6 +66,14 @@ pub fn row(ui: &mut egui::Ui, setter: &ParamSetter, host: &dyn Host, index: usiz
     } else if let Some(on) = host.switch(index) {
         switch(ui, setter, on, &on.to_string());
     }
+}
+
+/// A row of a grid: the lock of a parameter that the randomizer sets, its name, and its slider or
+/// switch, for the parameter at an index of the plugin's model.
+pub fn row(ui: &mut egui::Ui, setter: &ParamSetter, host: &dyn Host, index: usize) {
+    lock(ui, host, index);
+    ui.label(host.name(index));
+    control(ui, setter, host, index);
     ui.end_row();
 }
 
@@ -71,6 +85,48 @@ pub fn grid(ui: &mut egui::Ui, setter: &ParamSetter, host: &dyn Host, id: &str, 
         .show(ui, |ui| {
             for index in rows {
                 row(ui, setter, host, *index);
+            }
+        });
+}
+
+/// A table of parameters, e.g. the points of a curve: a row for each, with its name, and a column
+/// for each of their parameters, with a heading; each cell holds the lock and the slider of the
+/// parameter at an index of the plugin's model, whose name shows on hovering it, or nothing.
+pub fn table(
+    ui: &mut egui::Ui,
+    setter: &ParamSetter,
+    host: &dyn Host,
+    id: &str,
+    columns: &[&str],
+    rows: &[(&str, &[Option<usize>])],
+) {
+    egui::Grid::new(id)
+        .num_columns(columns.len().saturating_add(1))
+        .spacing(Vec2::new(12.0, 6.0))
+        .show(ui, |ui| {
+            ui.label("");
+            for column in columns {
+                ui.weak(*column);
+            }
+            ui.end_row();
+            for (name, cells) in rows {
+                ui.label(*name);
+                for cell in *cells {
+                    match cell {
+                        Some(index) => {
+                            ui.horizontal(|ui| {
+                                lock(ui, host, *index);
+                                control(ui, setter, host, *index);
+                            })
+                            .response
+                            .on_hover_text(host.name(*index));
+                        }
+                        None => {
+                            ui.label("");
+                        }
+                    }
+                }
+                ui.end_row();
             }
         });
 }
