@@ -10,7 +10,8 @@
 #   plugin APIs, GUI or I/O
 # - crates/cody-reverb: the plugin, which connects that logic to the hosts through nih-plug
 # - crates/cody-cut-core: Cody Cut's logic, a breakbeat cutter, without plugin APIs, GUI or I/O
-# - xtask: bundles the plugin as VST3 and CLAP
+# - crates/cody-cut: Cody Cut as a plugin, through nih-plug
+# - xtask: bundles the plugins as VST3 and CLAP
 [workspace]
 members = ["crates/*", "xtask"]
 resolver = "3"
@@ -26,6 +27,7 @@ repository = "https://github.com/FionaPreroll/cody-reverb"
 publish = false
 
 [workspace.dependencies]
+cody-cut-core = { path = "crates/cody-cut-core" }
 cody-dsp = { path = "crates/cody-dsp" }
 cody-glue = { path = "crates/cody-glue" }
 cody-gui = { path = "crates/cody-gui" }

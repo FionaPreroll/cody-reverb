@@ -1,0 +1,24 @@
+[package]
+name = "cody-cut"
+description = "Cody Cut, a breakbeat cutter: the VST3 and CLAP plugin."
+readme = "../../README.md"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[lib]
+# cdylib for the plugin bundles, lib for the tests.
+crate-type = ["cdylib", "lib"]
+
+[dependencies]
+cody-cut-core.workspace = true
+cody-dsp.workspace = true
+cody-glue.workspace = true
+cody-gui.workspace = true
+nih_plug.workspace = true
+nih_plug_egui.workspace = true
+
+[lints]
+workspace = true

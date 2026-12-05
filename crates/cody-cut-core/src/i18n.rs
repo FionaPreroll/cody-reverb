@@ -311,6 +311,166 @@ impl Choice for Phrase {
     }
 }
 
+/// The texts of the window besides the parameters' names.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum Text {
+    /// The tab with the cutting.
+    Cuts,
+    /// The tab, and the section, of the effects of single cuts.
+    Effects,
+    /// The section that shows the plan of the phrase.
+    Plan,
+    /// The section of how the phrase is cut.
+    Pattern,
+    /// The section of the rolls.
+    Rolls,
+    /// The section of the snapping to transients.
+    Transients,
+    /// The section of the mix and the levels.
+    Levels,
+    /// The section of the MIDI keys.
+    Keys,
+    /// What the MIDI keys do.
+    KeysHint,
+    /// What the plan shows while the host doesn't play.
+    Stopped,
+    /// The word before the number of the phrase that plays.
+    Phrase,
+    /// What the number in a cut means.
+    SourceHint,
+    /// A cut that plays the input as it came in.
+    Straight,
+    /// A cut from another place.
+    Cut,
+    /// A cut that plays again.
+    Repeat,
+    /// A cut of a roll.
+    Roll,
+    /// The mark of a cut that plays backwards.
+    MarkReverse,
+    /// The mark of a cut that stops like tape.
+    MarkTape,
+    /// The mark of a gated cut.
+    MarkGate,
+    /// The mark of a crushed cut.
+    MarkCrush,
+    /// The mark of a cut through a low-pass filter.
+    MarkLowPass,
+    /// The mark of a cut through a high-pass filter.
+    MarkHighPass,
+    /// What the plugin is, in the about window.
+    Description,
+}
+
+impl Text {
+    /// All texts.
+    pub const ALL: [Self; 23] = [
+        Self::Cuts,
+        Self::Effects,
+        Self::Plan,
+        Self::Pattern,
+        Self::Rolls,
+        Self::Transients,
+        Self::Levels,
+        Self::Keys,
+        Self::KeysHint,
+        Self::Stopped,
+        Self::Phrase,
+        Self::SourceHint,
+        Self::Straight,
+        Self::Cut,
+        Self::Repeat,
+        Self::Roll,
+        Self::MarkReverse,
+        Self::MarkTape,
+        Self::MarkGate,
+        Self::MarkCrush,
+        Self::MarkLowPass,
+        Self::MarkHighPass,
+        Self::Description,
+    ];
+
+    /// The text in a language.
+    #[must_use]
+    pub fn get(self, lang: Lang) -> &'static str {
+        match lang {
+            Lang::En => self.en(),
+            Lang::De => self.de(),
+        }
+    }
+
+    fn en(self) -> &'static str {
+        match self {
+            Self::Cuts => "Cuts",
+            Self::Effects => "Effects",
+            Self::Plan => "Cut plan",
+            Self::Pattern => "Pattern",
+            Self::Rolls => "Rolls",
+            Self::Transients => "Transients",
+            Self::Levels => "Mix and levels",
+            Self::Keys => "MIDI keys",
+            Self::KeysHint => {
+                "C1 cuts while held, even with the cutting off. D1 rolls the step where it was \
+                 struck. E1 plays the cuts that start while it is held backwards."
+            }
+            Self::Stopped => "Cody Cut cuts while the host plays.",
+            Self::Phrase => "Phrase",
+            Self::SourceHint => "The number in a cut is the step of a bar it plays from.",
+            Self::Straight => "As played",
+            Self::Cut => "Cut",
+            Self::Repeat => "Repeat",
+            Self::Roll => "Roll",
+            Self::MarkReverse => "Rev",
+            Self::MarkTape => "Tape",
+            Self::MarkGate => "Gate",
+            Self::MarkCrush => "Crush",
+            Self::MarkLowPass => "LP",
+            Self::MarkHighPass => "HP",
+            Self::Description => {
+                "A breakbeat cutter: cuts, repeats and rolls the last bars in the host's tempo, \
+                 with effects on single cuts."
+            }
+        }
+    }
+
+    fn de(self) -> &'static str {
+        match self {
+            Self::Cuts => "Schnitte",
+            Self::Effects => "Effekte",
+            Self::Plan => "Schnittplan",
+            Self::Pattern => "Muster",
+            Self::Rolls => "Rolls",
+            Self::Transients => "Transienten",
+            Self::Levels => "Mischung und Pegel",
+            Self::Keys => "MIDI-Tasten",
+            Self::KeysHint => {
+                "C1 schneidet, solange sie gehalten wird, auch bei ausgeschaltetem Schneiden. D1 \
+                 rollt den Schritt, auf dem sie angeschlagen wurde. E1 spielt die Schnitte, die \
+                 beginnen, während sie gehalten wird, rückwärts."
+            }
+            Self::Stopped => "Cody Cut schneidet, während der Host spielt.",
+            Self::Phrase => "Phrase",
+            Self::SourceHint => {
+                "Die Zahl in einem Schnitt ist der Schritt eines Takts, aus dem er spielt."
+            }
+            Self::Straight => "Wie gespielt",
+            Self::Cut => "Schnitt",
+            Self::Repeat => "Wiederholung",
+            Self::Roll => "Roll",
+            Self::MarkReverse => "Rück",
+            Self::MarkTape => "Band",
+            Self::MarkGate => "Gate",
+            Self::MarkCrush => "Crush",
+            Self::MarkLowPass => "TP",
+            Self::MarkHighPass => "HP",
+            Self::Description => {
+                "Ein Breakbeat-Cutter: schneidet, wiederholt und rollt die letzten Takte im Tempo \
+                 des Hosts, mit Effekten auf einzelnen Schnitten."
+            }
+        }
+    }
+}
+
 /// The factory presets, with their names.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum Factory {
@@ -366,7 +526,7 @@ impl Factory {
 mod tests {
     use std::collections::HashSet;
 
-    use super::{Choice, Factory, Grid, Lang, Param, Phrase, Style};
+    use super::{Choice, Factory, Grid, Lang, Param, Phrase, Style, Text};
 
     /// Every name of a list is there and differs from the others, in each language.
     fn distinct(names: &[&str]) {
@@ -393,5 +553,16 @@ mod tests {
         assert_eq!(Grid::SixteenthTriplets.name(Lang::En), "1/16 triplets");
         assert_eq!(Phrase::Four.name(Lang::De), "4 Takte");
         assert_eq!(Factory::Default.name(Lang::De), "Standard");
+    }
+
+    #[test]
+    fn every_text_of_the_window_is_in_every_language() {
+        for lang in Lang::ALL {
+            for text in Text::ALL {
+                assert!(!text.get(lang).is_empty(), "{text:?} in {lang:?}");
+            }
+        }
+        assert_eq!(Text::Plan.get(Lang::De), "Schnittplan");
+        assert_eq!(Text::MarkLowPass.get(Lang::De), "TP");
     }
 }

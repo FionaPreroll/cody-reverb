@@ -1,12 +1,18 @@
 [package]
 name = "cody-reverb-screenshots"
-description = "Cody Reverb as a standalone program, to take screenshots of its window, see utils/screenshots.sh."
+description = "The plugins as standalone programs, to take screenshots of their windows, see utils/screenshots.sh."
 version = "0.0.0"
 edition = "2024"
 license = "GPL-3.0-only"
 publish = false
 
+# Cody Reverb is src/main.rs, Cody Cut the program below.
+[[bin]]
+name = "cody-cut-screenshots"
+path = "src/cut.rs"
+
 [dependencies]
+cody-cut = { path = "../crates/cody-cut" }
 cody-reverb = { path = "../crates/cody-reverb" }
 # The rev of the workspace's Cargo.toml; [patch] below replaces it with the copy that
 # utils/screenshots.sh makes of it.

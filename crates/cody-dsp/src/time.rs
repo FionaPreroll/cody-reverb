@@ -51,6 +51,29 @@ impl Transport {
         }
     }
 
+    /// The transport as a host tells it, each part if it does: whether it plays, its tempo, the
+    /// position of the block's first sample in beats, and the time signature, as numerator and
+    /// denominator. Without a tempo, 120 beats per minute; without a valid signature, 4/4.
+    #[must_use]
+    pub fn from_host(
+        playing: bool,
+        tempo: Option<f64>,
+        beats: Option<f64>,
+        signature: Option<(i32, i32)>,
+    ) -> Self {
+        let bar_beats = signature
+            .filter(|(numerator, denominator)| *numerator > 0 && *denominator > 0)
+            .map_or(4.0, |(numerator, denominator)| {
+                f64::from(numerator) * 4.0 / f64::from(denominator)
+            });
+        Self {
+            tempo: tempo.unwrap_or(Self::STOPPED.tempo),
+            beats,
+            playing,
+            bar_beats,
+        }
+    }
+
     /// Whether the transport plays at a tempo the plugins follow, from a known position.
     #[must_use]
     pub fn is_running(&self) -> bool {
@@ -112,6 +135,15 @@ pub fn semitone_ratio(semitones: f32) -> f32 {
 #[cfg(test)]
 mod tests {
     use super::{Note, Transport, key_frequency, semitone_ratio};
+
+    #[test]
+    fn what_hosts_tell() {
+        let six_eight = Transport::from_host(true, Some(90.0), Some(3.0), Some((6, 8)));
+        assert_eq!(six_eight, Transport::playing(90.0, 3.0, 3.0));
+        let unknown = Transport::from_host(false, None, None, Some((0, 4)));
+        assert_eq!(unknown, Transport::STOPPED);
+        assert!((Transport::from_host(true, None, Some(0.0), None).bar_beats - 4.0).abs() < 1e-12);
+    }
 
     #[test]
     fn the_position_advances_with_the_tempo_at_every_rate() {

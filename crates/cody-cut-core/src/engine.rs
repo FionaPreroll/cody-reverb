@@ -32,7 +32,7 @@ use cody_dsp::smooth::Smoother;
 use cody_dsp::time::{Note, Transport};
 
 use crate::i18n::Param;
-use crate::plan::{Cut, Filter, Kind, Plan, Settings};
+use crate::plan::{Cut, Filter, Kind, Plan, Position, Settings};
 
 /// How long the recording is, in seconds: two bars of 4/4 down to 48 beats per minute. Cuts that
 /// would reach further back play as the input comes in.
@@ -369,21 +369,18 @@ impl Engine {
     /// Plans the phrase at a time in beats if needed, and starts a voice for the cut that plays
     /// there when it changed.
     fn follow(&mut self, beats: f64, settings: &Settings, bar_beats: f64, samples_per_beat: f64) {
-        let step_beats = bar_beats / f64::from(settings.steps_per_bar.max(1));
-        let phrase_beats = step_beats * f64::from(settings.steps());
-        let phrase_float = (beats / phrase_beats).floor();
-        #[expect(
-            clippy::cast_possible_truncation,
-            reason = "phrases of a song, far below 2^63"
-        )]
-        let phrase = phrase_float as i64;
+        let Position {
+            phrase,
+            start: phrase_start,
+            step,
+            step_beats,
+            phrase_beats,
+        } = settings.position(beats, bar_beats);
         if self.planned != Some((phrase, *settings)) {
             self.plan.make(settings, phrase);
             self.planned = Some((phrase, *settings));
             self.plans += 1;
         }
-        let phrase_start = phrase_float * phrase_beats;
-        let step = (beats - phrase_start) / step_beats;
         if self.keys.roll {
             // The roll repeats the step where the key was struck, fitted to what has come in.
             let (from, source) = *self.keys.roll_at.get_or_insert_with(|| {

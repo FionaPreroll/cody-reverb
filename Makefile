@@ -2,9 +2,9 @@
 # Makefile for Cody Reverb
 #
 # Targets:
-#   all           : Run tests and bundle the plugin (default target).
+#   all           : Run tests and bundle the plugins (default target).
 #   build         : Build the Cargo workspace in debug mode.
-#   bundle        : Build the plugin in release mode and bundle it as VST3 and CLAP in target/bundled.
+#   bundle        : Build the plugins in release mode and bundle them as VST3 and CLAP in target/bundled.
 #   lint          : Check formatting (cargo fmt), run the linter (cargo clippy), check the docs (cargo doc), that cody-dsp, cody-model and the plugins' cores stay free of plugin APIs, GUI and I/O, and that cody-glue and cody-gui know no plugin's core.
 #   lint_fix      : Automatically apply suggestions of the compiler and Clippy, and format the code.
 #   check         : Everything a change must pass: lint, coverage, deny and, if installed, zizmor.
@@ -22,7 +22,7 @@
 #       Runs all checks of a change.
 #
 #   make bundle
-#       Writes CodyReverb.vst3 and CodyReverb.clap to target/bundled.
+#       Writes CodyReverb.vst3, CodyReverb.clap, CodyCut.vst3 and CodyCut.clap to target/bundled.
 #
 #   make fuzz FUZZ_SECONDS=600
 #       Runs each fuzz target for ten minutes.
@@ -45,6 +45,9 @@ COVERAGE_MIN ?= 100
 SHARED = cody-dsp|cody-model
 CORES = cody-dsp cody-model cody-reverb-core cody-cut-core
 
+# The plugins of the suite, as cargo xtask bundles them, see bundler.toml.
+PLUGINS = cody-reverb cody-cut
+
 # The shared crates that translate between nih-plug and a plugin's model, and draw the parts of
 # the window that the plugins share: they may use nih-plug and egui but, of the workspace's
 # crates, depend only on the shared ones above and on each other, never on a plugin's core.
@@ -55,13 +58,13 @@ GLUE = cody-glue|cody-gui
 CORE_FORBIDDEN = nih_plug|nih-plug|clap-sys|vst3|baseview|egui|vizia|iced|sys-locale|libc|windows|objc
 
 # Crates whose tests can't reach all of their code without a host, and which coverage leaves out:
-# the plugin, which only translates between nih-plug and cody-reverb-core, the shared parts of the
+# the plugins, which only translate between nih-plug and their cores, the shared parts of the
 # window, which need nih-plug's ParamSetter, and xtask, which hands over to nih-plug's bundler.
 # clap-validator and pluginval check the plugin in CI instead, and the screenshots its window, see
 # Tests and coverage in docs/DEVELOPMENT.md.
-COVERAGE_EXCLUDE = --exclude cody-reverb --exclude cody-gui --exclude xtask
+COVERAGE_EXCLUDE = $(addprefix --exclude ,$(PLUGINS)) --exclude cody-gui --exclude xtask
 
-# Default target: test, then bundle the plugin.
+# Default target: test, then bundle the plugins.
 all: test bundle
 
 # ------------------------------
@@ -73,11 +76,12 @@ build:
 	@echo "Building Cargo workspace (debug mode)..."
 	@cargo build --workspace $(ARGS)
 
-# Build the plugin in release mode and bundle it as CodyReverb.vst3 and CodyReverb.clap.
+# Build the plugins in release mode and bundle each as VST3 and CLAP, e.g. CodyReverb.vst3 and
+# CodyReverb.clap.
 # * (This target is called by CI as well, with bundle-universal on macOS.)
 bundle:
-	@echo "Bundling the plugin (release mode)..."
-	@cargo xtask bundle cody-reverb --release $(ARGS)
+	@echo "Bundling the plugins (release mode)..."
+	@cargo xtask bundle $(addprefix -p ,$(PLUGINS)) --release $(ARGS)
 	@ls -l target/bundled
 
 # ------------------------------
