@@ -7,7 +7,9 @@
 //!   softer by the velocity's share. A new kick cuts the one before, which fades out over
 //!   [`CUT_SECONDS`], so the two don't click; note-offs don't end a kick.
 //! - **Punch:** a click, a short tone at the punch's frequency, or noise in a band around it,
-//!   which falls by 60 dB in the punch's decay; past the distortion, or through it.
+//!   which falls by 60 dB in the punch's decay, or a sample (`crate::sample`), which plays to its
+//!   end at its own rate; past the distortion, or through it. [`Engine::swap_sample`] puts one
+//!   in and hands the one before back, to be freed off the audio thread.
 //! - **Distortion:** up to four stages in series, each the suite's distortion
 //!   (`cody_dsp::effects::distortion`), with its drive, hardness, a low cut before and a high cut
 //!   after, at four times the sample rate and with antiderivative antialiasing.
@@ -46,6 +48,7 @@ use cody_dsp::time::{MAX_TEMPO, MIN_TEMPO, Note, Transport, key_frequency, semit
 use cody_dsp::{capacity, samples};
 
 use crate::i18n::{Choice, Param, PunchKind, Wave};
+use crate::sample::Sample;
 
 /// How long a kick fades out when the next one cuts it, and the reverse bass at its end, in
 /// seconds.
@@ -269,6 +272,8 @@ struct Punch {
     low: Pass,
     /// Samples since it was struck.
     age: u32,
+    /// Where a sample plays, in its frames.
+    position: f64,
     /// The level of the velocity.
     level: f32,
     sounding: bool,
@@ -282,6 +287,7 @@ impl Punch {
             high: Pass::highpass(1_000.0, sample_rate),
             low: Pass::lowpass(4_000.0, sample_rate),
             age: 0,
+            position: 0.0,
             level: 0.0,
             sounding: false,
         }
@@ -296,27 +302,42 @@ impl Punch {
         self.high.set_cutoff(settings.punch_tone / 2.0, sample_rate);
         self.low.set_cutoff(settings.punch_tone * 2.0, sample_rate);
         self.age = 0;
+        self.position = 0.0;
         self.level = level;
         self.sounding = true;
     }
 
-    fn next(&mut self, settings: &Settings, sample_rate: f32) -> f32 {
+    /// The next sample: a click or noise falls by 60 dB in the punch's decay; a sample plays to
+    /// its end at its own rate, and nothing while none is loaded.
+    fn next(&mut self, settings: &Settings, sample: Option<&Sample>, sample_rate: f32) -> f32 {
         if !self.sounding {
             return 0.0;
         }
+        let level = self.level * settings.punch_level;
+        let y = match (settings.punch, sample) {
+            (PunchKind::Sample, Some(sample)) => {
+                let y = sample.at(self.position);
+                self.position += f64::from(sample.rate()) / f64::from(sample_rate);
+                #[expect(clippy::cast_precision_loss, reason = "at most 768 000 frames")]
+                let end = sample.frames().len() as f64;
+                self.sounding = self.position < end;
+                return y * level;
+            }
+            (PunchKind::Sample, None) => {
+                self.sounding = false;
+                return 0.0;
+            }
+            (PunchKind::Click, _) => {
+                self.osc
+                    .next(osc::Wave::Sine, settings.punch_tone, sample_rate)
+            }
+            (PunchKind::Noise, _) => self.low.process(self.high.process(self.rng.next_bipolar())),
+        };
         let time = seconds(self.age, sample_rate);
         let envelope = (-DECAY_LOG * time / settings.punch_decay).exp();
-        let y = match settings.punch {
-            PunchKind::Click => self
-                .osc
-                .next(osc::Wave::Sine, settings.punch_tone, sample_rate),
-            PunchKind::Noise => self.low.process(self.high.process(self.rng.next_bipolar())),
-            // Nothing until a sample is loaded.
-            PunchKind::Sample => 0.0,
-        };
         self.age = self.age.saturating_add(1);
         self.sounding = time < settings.punch_decay;
-        y * envelope * self.level * settings.punch_level
+        y * envelope * level
     }
 }
 
@@ -431,6 +452,8 @@ pub struct Engine {
     voice: Voice,
     fading: Voice,
     punch: Punch,
+    /// The sample the punch plays, if one is loaded.
+    sample: Option<Sample>,
     reverse: ReverseBass,
     stages: [Distortion; 4],
     output: Ramp,
@@ -452,6 +475,7 @@ impl Engine {
             voice: Voice::silent(cut),
             fading: Voice::silent(cut),
             punch: Punch::new(sample_rate),
+            sample: None,
             reverse: ReverseBass::new(cut),
             stages: core::array::from_fn(|_| Distortion::new(sample_rate)),
             output: Ramp::new(1.0, ramp),
@@ -498,6 +522,19 @@ impl Engine {
         }
         self.output.finish();
         self.bypass.finish();
+    }
+
+    /// Puts in the sample the punch plays, or none, and hands back the one before, so the caller
+    /// frees it where that may allocate, not on the audio thread. A sample that plays stops.
+    pub fn swap_sample(&mut self, sample: Option<Sample>) -> Option<Sample> {
+        self.punch.position = f64::INFINITY;
+        core::mem::replace(&mut self.sample, sample)
+    }
+
+    /// The sample the punch plays, if one is loaded.
+    #[must_use]
+    pub const fn sample(&self) -> Option<&Sample> {
+        self.sample.as_ref()
     }
 
     /// Whether anything still sounds or is to come: a kick, its punch or a reverse bass.
@@ -566,7 +603,7 @@ impl Engine {
         let rate = self.sample_rate;
         let (kick, envelope) = self.voice.next(settings, rate);
         let (fading, fading_envelope) = self.fading.next(settings, rate);
-        let punch = self.punch.next(settings, rate);
+        let punch = self.punch.next(settings, self.sample.as_ref(), rate);
         let reverse = self
             .reverse
             .next(settings, envelope.max(fading_envelope), rate, self.cut);
@@ -599,6 +636,7 @@ mod tests {
 
     use super::{CUT_SECONDS, Engine, Settings};
     use crate::i18n::Param;
+    use crate::sample::Sample;
 
     const RATES: [f32; 4] = [44_100.0, 48_000.0, 96_000.0, 192_000.0];
 
@@ -812,6 +850,47 @@ mod tests {
         let a = render(&mut past, rate, 0.02, &[0.0], 120.0);
         let b = render(&mut through, rate, 0.02, &[0.0], 120.0);
         assert!(a.iter().zip(&b).any(|(a, b)| (a - b).abs() > 0.01));
+    }
+
+    #[test]
+    fn a_sample_plays_at_its_own_rate_at_every_rate() {
+        // 10 ms at 48 kHz, at half the level.
+        let sample = Sample::new(vec![0.5; 480], 48_000.0);
+        for rate in RATES {
+            let mut plain = engine(rate, &[]);
+            let kick = render(&mut plain, rate, 0.03, &[0.0], 120.0);
+            let values = [(Param::Punch, 2.0), (Param::PunchLevel, 0.8)];
+            let mut sampled = engine(rate, &values);
+            assert_eq!(sampled.swap_sample(Some(sample.clone())), None);
+            assert_eq!(sampled.sample(), Some(&sample));
+            let out = render(&mut sampled, rate, 0.03, &[0.0], 120.0);
+            let punch: Vec<f32> = out.iter().zip(&kick).map(|(a, b)| a - b).collect();
+            // At the punch's level, neither the punch's decay nor its tone shape it.
+            let body = part(&punch, rate, 0.0, 0.0099);
+            assert!(body.iter().all(|x| (x - 0.4).abs() < 1e-4), "{rate}");
+            assert!(peak(part(&punch, rate, 0.0101, 0.03)) < 1e-6, "{rate}");
+            // A new sample stops the one that plays, and the old one comes back.
+            let mut swapped = engine(rate, &values);
+            swapped.swap_sample(Some(sample.clone()));
+            let start = render(&mut swapped, rate, 0.002, &[0.0], 120.0);
+            assert!(
+                start
+                    .iter()
+                    .zip(&kick)
+                    .all(|(a, b)| (a - b - 0.4).abs() < 1e-4)
+            );
+            assert_eq!(swapped.swap_sample(None), Some(sample.clone()));
+            assert_eq!(swapped.sample(), None);
+            // render runs whole blocks of 64 samples.
+            let done = start.len().div_ceil(64) * 64;
+            let rest = render(&mut swapped, rate, 0.01, &[], 120.0);
+            let kick_rest = &kick[done..done + rest.len()];
+            assert!(
+                rest.iter()
+                    .zip(kick_rest)
+                    .all(|(a, b)| (a - b).abs() < 1e-6)
+            );
+        }
     }
 
     /// The reverse bass alone: the kick with it minus the kick without, as everything sums

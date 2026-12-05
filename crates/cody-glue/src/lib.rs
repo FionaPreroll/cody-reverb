@@ -77,6 +77,10 @@ pub fn write<T>(lock: &RwLock<T>) -> RwLockWriteGuard<'_, T> {
 ///         locks: Locks,
 ///         window: editor::SIZE,
 ///         bypass: Bypass,
+///         saved: {
+///             /// Where the sample is, a field the project saves besides the parameters.
+///             sample: String = "sample",
+///         },
 ///     }
 ///     #[id = "output"] output: FloatParam = Output,
 ///     #[id = "bypass"] bypass: BoolParam = Bypass,
@@ -90,6 +94,9 @@ pub fn write<T>(lock: &RwLock<T>) -> RwLockWriteGuard<'_, T> {
 /// - The locks' type is `Default` and saves itself with serde; `shared()` and `shared_mut()` give
 ///   the shared `cody_model::random::Locks` in it.
 /// - `bypass` is the parameter that hosts show as their bypass, a switch.
+/// - `saved`, which a plugin may leave out, lists further fields that the project saves, each in
+///   a lock, with its type, which is `Default` and saves itself with serde, and its key in the
+///   saved state, which never changes; they start at their defaults.
 /// - Each parameter has its ID, which never changes, a field, a kind (`FloatParam`, `BoolParam`
 ///   for a switch or `IntParam` for a choice) and its variant; hosts list them in this order.
 /// - The plugin depends on nih-plug, whose derive the struct uses; the macro imports the trait
@@ -102,7 +109,10 @@ macro_rules! params {
             model: $model:expr,
             locks: $locks:ty,
             window: $size:expr,
-            bypass: $bypass:ident $(,)?
+            bypass: $bypass:ident
+            $(, saved: {
+                $( $(#[$saved_attr:meta])* $saved:ident : $saved_ty:ty = $saved_key:tt ),* $(,)?
+            })? $(,)?
         }
         $( #[id = $id:tt] $field:ident : $kind:ident = $variant:ident ),+ $(,)?
     ) => {
@@ -124,6 +134,11 @@ macro_rules! params {
             /// The name of the preset last loaded, saved or randomized, which the window shows.
             #[persist = "preset-name"]
             pub preset_name: ::std::sync::RwLock<::std::string::String>,
+            $($(
+                $(#[$saved_attr])*
+                #[persist = $saved_key]
+                pub $saved: ::std::sync::RwLock<$saved_ty>,
+            )*)?
             $(
                 #[id = $id]
                 pub $field: $crate::__private::$kind,
@@ -139,6 +154,11 @@ macro_rules! params {
                     lang,
                     locks: ::std::sync::RwLock::new(<$locks as ::std::default::Default>::default()),
                     preset_name: ::std::sync::RwLock::new($crate::default_preset_name($model, lang)),
+                    $($(
+                        $saved: ::std::sync::RwLock::new(
+                            <$saved_ty as ::std::default::Default>::default(),
+                        ),
+                    )*)?
                     $(
                         $field: $crate::host_param(
                             $param::$variant.name(lang),
@@ -365,6 +385,11 @@ mod tests {
             locks: TestLocks,
             window: (300, 200),
             bypass: Bypass,
+            saved: {
+                /// A file the test plugin remembers.
+                file: String = "file",
+                count: u32 = "count",
+            },
         }
         #[id = "level"] level: FloatParam = Level,
         #[id = "bypass"] bypass: BoolParam = Bypass,
@@ -451,10 +476,19 @@ mod tests {
             saved.get("preset-name").map(String::as_str),
             Some("\"Level 2\"")
         );
+        // So are the plugin's own fields.
+        assert_eq!(*read(&params.file), "");
+        write(&params.file).push_str("kick.wav");
+        *write(&params.count) = 2;
+        let saved = params.serialize_fields();
+        assert_eq!(saved.get("file").map(String::as_str), Some("\"kick.wav\""));
+        assert_eq!(saved.get("count").map(String::as_str), Some("2"));
         let other = TestParams::new(Lang::En);
         other.deserialize_fields(&saved);
         assert!(Host::is_locked(&other, 3));
         assert_eq!(*read(&other.preset_name), "Level 2");
+        assert_eq!(*read(&other.file), "kick.wav");
+        assert_eq!(*read(&other.count), 2);
     }
 
     #[test]

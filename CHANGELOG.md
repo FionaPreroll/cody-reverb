@@ -26,4 +26,5 @@ All changes users of Cody Reverb can notice are listed here. The format follows 
 - Cody Kick, a kick drum synthesizer, as a third VST3 and CLAP plugin in the same archives: MIDI notes strike a kick whose pitch falls along a curve of five points into a tail in the key struck, with a sine, triangle, saw or square wave without aliasing, attack, hold and decay, and a click or noise as punch.
 - Cody Kick's distortion: up to four stages in series, each with drive, hardness, a low cut before and a high cut after it, oversampled four times.
 - Cody Kick's reverse bass, which swells after each kick into the next beat in the DAW's tempo and which the kick ducks.
+- Cody Kick's punch can be a sample: load a WAV file of 8 to 32 bits or 32-bit floats, which plays at its own pitch and length; the project remembers where the file is and loads it again.
 - Cody Kick's window draws the pitch curve over the level: drag its points and bend the ways between them with the mouse; in three tabs, Kick, Curve and Distortion, with seven factory presets, preset files and the randomizer.

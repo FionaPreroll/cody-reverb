@@ -80,6 +80,8 @@ pub fn show(ui: &mut egui::Ui, setter: &ParamSetter, host: &dyn Host, presets: &
             },
             Outcome::Saved => Some(Message::Saved),
             Outcome::Failed(message) => Some(message),
+            // The presets' dialog picks no other files.
+            Outcome::Picked(_) => None,
         };
     }
     let name = host

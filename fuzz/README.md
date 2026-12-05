@@ -1,6 +1,6 @@
 # Fuzzing
 
-The fuzz targets feed random input to the code that reads what the plugins get from outside: preset files, and the randomizer's locks in a plugin's saved state.
+The fuzz targets feed random input to the code that reads what the plugins get from outside: preset files, the randomizer's locks in a plugin's saved state, and the WAV files of Cody Kick's punch.
 Every parser of input from outside gets a target of its own.
 They run with [cargo-fuzz](https://github.com/rust-fuzz/cargo-fuzz) and libFuzzer.
 
@@ -12,6 +12,7 @@ They run with [cargo-fuzz](https://github.com/rust-fuzz/cargo-fuzz) and libFuzze
 | `cut_saved_locks` | The JSON of the locks in Cody Cut's saved state | As `saved_locks`. |
 | `kick_preset_file` | The text of a preset file of Cody Kick | As `preset_file`. |
 | `kick_saved_locks` | The JSON of the locks in Cody Kick's saved state | As `saved_locks`. |
+| `kick_sample_file` | The bytes of a WAV file loaded as Cody Kick's punch | A sample that is read has at least one frame and at most two seconds of them, a rate from 8 to 384 kHz, and every frame finite and within full scale. |
 
 ## Running
 
@@ -36,7 +37,7 @@ cd fuzz
 cargo +nightly fuzz run preset_file -- -dict=cody-reverb.dict
 ```
 
-[`cody-reverb.dict`](cody-reverb.dict) holds tokens of the input, the fields of a preset file and the IDs of the parameters, which help libFuzzer find valid input.
+[`cody-reverb.dict`](cody-reverb.dict) holds tokens of the input, the fields of a preset file, the IDs of the parameters and the chunks of a WAV file, which help libFuzzer find valid input.
 The inputs it found go to `corpus/<target>`, and are used again in the next run.
 
 ## When a Target Fails

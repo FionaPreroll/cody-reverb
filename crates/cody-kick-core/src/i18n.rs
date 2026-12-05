@@ -389,7 +389,8 @@ pub enum PunchKind {
     Click,
     /// Noise in a band around the punch's frequency.
     Noise,
-    /// A sample, played from its start; nothing until one is loaded.
+    /// A sample (`crate::sample`), played from its start at its own rate; nothing until one is
+    /// loaded.
     Sample,
 }
 
@@ -481,6 +482,16 @@ pub enum Text {
     Pitch,
     /// The column of the bends of the ways to the points.
     Bend,
+    /// The button that loads a sample for the punch.
+    LoadSample,
+    /// The title of the dialog that loads a sample.
+    LoadSampleTitle,
+    /// The filter of the dialog: WAV files.
+    SampleFiles,
+    /// Where the name of the sample goes, while none is loaded.
+    NoSample,
+    /// What the sample does, on hovering its name.
+    SampleHint,
     /// How the curve is edited.
     CurveHint,
     /// What the keys do.
@@ -491,7 +502,7 @@ pub enum Text {
 
 impl Text {
     /// All texts.
-    pub const ALL: [Self; 16] = [
+    pub const ALL: [Self; 21] = [
         Self::Kick,
         Self::Distortion,
         Self::Curve,
@@ -505,6 +516,11 @@ impl Text {
         Self::Time,
         Self::Pitch,
         Self::Bend,
+        Self::LoadSample,
+        Self::LoadSampleTitle,
+        Self::SampleFiles,
+        Self::NoSample,
+        Self::SampleHint,
         Self::CurveHint,
         Self::KeysHint,
         Self::Description,
@@ -534,6 +550,14 @@ impl Text {
             Self::Time => "Time",
             Self::Pitch => "Pitch",
             Self::Bend => "Bend",
+            Self::LoadSample => "Load sample…",
+            Self::LoadSampleTitle => "Load a sample for the punch",
+            Self::SampleFiles => "WAV files",
+            Self::NoSample => "No sample",
+            Self::SampleHint => {
+                "With the punch set to Sample, the sample plays at its own pitch and length, at \
+                 the punch's level; the project remembers where the file is."
+            }
             Self::CurveHint => {
                 "Drag a circle to move a point of the pitch curve, a diamond to bend the way to \
                  it. A double click resets it."
@@ -564,6 +588,14 @@ impl Text {
             Self::Time => "Zeit",
             Self::Pitch => "Tonhöhe",
             Self::Bend => "Biegung",
+            Self::LoadSample => "Sample laden…",
+            Self::LoadSampleTitle => "Ein Sample für den Punch laden",
+            Self::SampleFiles => "WAV-Dateien",
+            Self::NoSample => "Kein Sample",
+            Self::SampleHint => {
+                "Steht der Punch auf Sample, spielt das Sample in seiner eigenen Tonhöhe und \
+                 Länge, im Pegel des Punchs; das Projekt merkt sich, wo die Datei liegt."
+            }
             Self::CurveHint => {
                 "Ziehe einen Kreis, um einen Punkt der Tonhöhenkurve zu verschieben, eine Raute, \
                  um den Weg zu ihm zu biegen. Ein Doppelklick setzt ihn zurück."
@@ -577,6 +609,55 @@ impl Text {
                  angeschlagenen Taste, ein Punch, bis zu vier Stufen Verzerrung und ein Reverse \
                  Bass im Tempo des Hosts."
             }
+        }
+    }
+}
+
+/// Why a sample couldn't be loaded, as the window says it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum SampleError {
+    /// The file is larger than `sample::MAX_BYTES`.
+    TooLarge,
+    /// The file couldn't be read.
+    ReadFailed,
+    /// The file isn't a WAV file.
+    NotWav,
+    /// The WAV file has a format, a rate or a number of channels the plugin doesn't read.
+    Unsupported,
+    /// The file holds no sound.
+    Empty,
+}
+
+impl SampleError {
+    /// All of them.
+    pub const ALL: [Self; 5] = [
+        Self::TooLarge,
+        Self::ReadFailed,
+        Self::NotWav,
+        Self::Unsupported,
+        Self::Empty,
+    ];
+
+    /// The text in a language.
+    #[must_use]
+    pub const fn get(self, lang: Lang) -> &'static str {
+        match (lang, self) {
+            (Lang::En, Self::TooLarge) => "The file is larger than 64 MB, too large for a sample.",
+            (Lang::En, Self::ReadFailed) => "The file couldn't be read.",
+            (Lang::En, Self::NotWav) => "The file isn't a WAV file.",
+            (Lang::En, Self::Unsupported) => {
+                "The plugin reads WAV files of 8 to 32 bits or 32-bit floats, at 8 to 384 kHz, \
+                 with up to 32 channels."
+            }
+            (Lang::En, Self::Empty) => "The file holds no sound.",
+            (Lang::De, Self::TooLarge) => "Die Datei ist größer als 64 MB, zu groß für ein Sample.",
+            (Lang::De, Self::ReadFailed) => "Die Datei konnte nicht gelesen werden.",
+            (Lang::De, Self::NotWav) => "Die Datei ist keine WAV-Datei.",
+            (Lang::De, Self::Unsupported) => {
+                "Das Plugin liest WAV-Dateien mit 8 bis 32 Bit oder 32-Bit-Gleitkomma, mit 8 bis \
+                 384 kHz und bis zu 32 Kanälen."
+            }
+            (Lang::De, Self::Empty) => "Die Datei enthält keinen Klang.",
         }
     }
 }
@@ -636,7 +717,7 @@ impl Factory {
 mod tests {
     use std::collections::HashSet;
 
-    use super::{Choice, Factory, Lang, Param, PunchKind, Text, Wave};
+    use super::{Choice, Factory, Lang, Param, PunchKind, SampleError, Text, Wave};
 
     /// Every name of a list is there and differs from the others, in each language.
     fn distinct(names: &[&str]) {
@@ -670,6 +751,9 @@ mod tests {
             distinct(&Text::ALL.map(|text| text.get(lang)));
         }
         assert_eq!(Text::Curve.get(Lang::De), "Kurve");
+        for lang in Lang::ALL {
+            distinct(&SampleError::ALL.map(|error| error.get(lang)));
+        }
     }
 
     #[test]

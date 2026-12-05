@@ -1,4 +1,5 @@
-//! The system's dialog that loads or saves a preset file, after AudioRef's.
+//! The system's dialog that loads or saves a preset file, or picks a file for the plugin to load,
+//! e.g. a sample, after AudioRef's.
 //!
 //! The dialog must not hold up the host. On Windows and Linux it runs on a thread of its own,
 //! which also reads or writes the file and hands the outcome to the window through a mutex the
@@ -14,7 +15,7 @@
 //! is over, as the main thread's next task.
 
 use std::io::Read as _;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, PoisonError};
 #[cfg(not(target_os = "macos"))]
 use std::thread::{self, JoinHandle};
@@ -29,6 +30,8 @@ pub enum Outcome {
     Loaded(String),
     /// A preset file was written.
     Saved,
+    /// A file was picked, for the plugin to load.
+    Picked(PathBuf),
     /// Reading or writing failed.
     Failed(Message),
 }
@@ -129,6 +132,15 @@ impl Dialog {
         self.run(move || dialog.save_file().map(|path| write(&path, &json)));
     }
 
+    /// Opens the dialog that picks a file for the plugin to load, with a title and a filter of
+    /// the extensions it reads, unless one is open already: its outcome is the file's path.
+    pub fn pick(&self, title: &str, filter: &str, extensions: &[&str]) {
+        let dialog = rfd::FileDialog::new()
+            .set_title(title)
+            .add_filter(filter, extensions);
+        self.run(move || dialog.pick_file().map(Outcome::Picked));
+    }
+
     /// Runs a dialog and what it does with the file, unless a dialog is open already.
     fn run(&self, dialog: impl FnOnce() -> Option<Outcome> + Send + 'static) {
         {
@@ -152,7 +164,7 @@ impl Dialog {
             }
             let status = self.status.clone();
             let spawned = thread::Builder::new()
-                .name(String::from("cody-preset-dialog"))
+                .name(String::from("cody-file-dialog"))
                 .spawn(move || finish(&status, dialog()));
             match spawned {
                 Ok(handle) => *thread = Some(handle),

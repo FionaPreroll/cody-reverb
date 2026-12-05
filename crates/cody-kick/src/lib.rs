@@ -2,8 +2,10 @@
 //! through nih-plug.
 //!
 //! This crate only translates between nih-plug and `cody-kick-core`: the host's parameters, its
-//! tempo and its notes; everything that can be tested without a host lives there.
-//! clap-validator and pluginval check the hosts' side in CI, see `docs/DEVELOPMENT.md`.
+//! tempo and its notes, and the files of the punch's samples, which it reads in the background
+//! and hands to the audio thread without locks (`sample`); everything that can be tested without
+//! a host lives there. clap-validator and pluginval check the hosts' side in CI, see
+//! `docs/DEVELOPMENT.md`.
 
 // The macros of vst3-sys, which nih_export_vst3! expands, end expressions with a semicolon:
 // Rust 1.99 warns of it, a later Rust will refuse it. Goes once nih-plug's VST3 bindings are
@@ -28,7 +30,10 @@ use cody_kick_core::model::{MODEL, NAME};
 use cody_kick_core::random::Locks;
 use nih_plug::prelude::*;
 
+use crate::sample::{Handover, Task};
+
 pub mod editor;
+pub mod sample;
 
 /// The plugin's ID for CLAP hosts. Never change it: hosts find saved plugins by it.
 pub const CLAP_ID: &str = "io.github.fionapreroll.cody-kick";
@@ -48,6 +53,8 @@ pub struct CodyKick {
     sample_rate: f32,
     /// The notes of a block, made once, so the audio thread doesn't allocate.
     notes: Vec<Note>,
+    /// The samples of the punch on their way to the audio thread and back.
+    samples: Handover,
 }
 
 cody_glue::params! {
@@ -59,6 +66,11 @@ cody_glue::params! {
         locks: Locks,
         window: editor::SIZE,
         bypass: Bypass,
+        saved: {
+            /// Where the punch's sample is, which the plugin loads again with the project; empty
+            /// for none.
+            sample: String = "punch-sample",
+        },
     }
     #[id = "output"] output: FloatParam = Output,
     #[id = "bypass"] bypass: BoolParam = Bypass,
@@ -128,6 +140,7 @@ impl Default for CodyKick {
             engine: Engine::new(DEFAULT_SAMPLE_RATE),
             sample_rate: DEFAULT_SAMPLE_RATE,
             notes: Vec::with_capacity(MAX_NOTES),
+            samples: Handover::default(),
         }
     }
 }
@@ -183,14 +196,19 @@ impl Plugin for CodyKick {
     const MIDI_INPUT: MidiConfig = MidiConfig::Basic;
 
     type SysExMessage = ();
-    type BackgroundTask = ();
+    /// Loading a sample, which reads a file and allocates.
+    type BackgroundTask = Task;
 
     fn params(&self) -> Arc<dyn Params> {
         self.params.clone()
     }
 
-    fn editor(&mut self, _async_executor: AsyncExecutor<Self>) -> Option<Box<dyn Editor>> {
-        editor::create(self.params.clone())
+    fn task_executor(&mut self) -> TaskExecutor<Self> {
+        self.samples.executor(self.params.clone())
+    }
+
+    fn editor(&mut self, async_executor: AsyncExecutor<Self>) -> Option<Box<dyn Editor>> {
+        editor::create(self.params.clone(), self.samples.status(), async_executor)
     }
 
     fn initialize(
@@ -199,11 +217,16 @@ impl Plugin for CodyKick {
         buffer_config: &BufferConfig,
         _context: &mut impl InitContext<Self>,
     ) -> bool {
-        // The filters of the distortion depend on the rate: made here, outside the audio thread.
+        // The filters of the distortion depend on the rate: made here, outside the audio thread,
+        // with the sample the engine plays.
         if (buffer_config.sample_rate - self.sample_rate).abs() > f32::EPSILON {
             self.sample_rate = buffer_config.sample_rate;
+            let sample = self.engine.swap_sample(None);
             self.engine = Engine::new(self.sample_rate);
+            self.engine.swap_sample(sample);
         }
+        // The sample the project names, e.g. one it was saved with; outside the audio thread.
+        self.samples.settle(&mut self.engine, &self.params);
         true
     }
 
@@ -219,6 +242,7 @@ impl Plugin for CodyKick {
         context: &mut impl ProcessContext<Self>,
     ) -> ProcessStatus {
         self.update_engine();
+        self.samples.take(&mut self.engine);
         let host = context.transport();
         let transport = Transport::from_host(
             host.playing,

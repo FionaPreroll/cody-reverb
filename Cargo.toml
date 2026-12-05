@@ -35,6 +35,9 @@ cody-glue = { path = "crates/cody-glue" }
 cody-gui = { path = "crates/cody-gui" }
 cody-kick-core = { path = "crates/cody-kick-core" }
 cody-model = { path = "crates/cody-model" }
+# Hands the samples of Cody Kick's punch to the audio thread and back without locks; nih-plug
+# brings it already, see Dependencies in docs/DEVELOPMENT.md.
+crossbeam-queue = "0.3.14"
 cody-reverb-core = { path = "crates/cody-reverb-core" }
 # nih-plug isn't on crates.io: the fork of AudioRef, pinned to a commit of its branch `main`, the
 # same as AudioRef's, see Dependencies in docs/DEVELOPMENT.md. Keep the revisions the same.
