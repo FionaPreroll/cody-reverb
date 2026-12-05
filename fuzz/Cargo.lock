@@ -41,6 +41,16 @@ name = "cody-dsp"
 version = "0.1.0"
 
 [[package]]
+name = "cody-kick-core"
+version = "0.1.0"
+dependencies = [
+ "cody-dsp",
+ "cody-model",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "cody-model"
 version = "0.1.0"
 dependencies = [
@@ -64,6 +74,7 @@ name = "cody-reverb-fuzz"
 version = "0.0.0"
 dependencies = [
  "cody-cut-core",
+ "cody-kick-core",
  "cody-reverb-core",
  "libfuzzer-sys",
 ]

@@ -43,7 +43,7 @@ COVERAGE_MIN ?= 100
 # The crates without plugin APIs, GUI or I/O: the shared ones and each plugin's core, see Code in
 # CLAUDE.md. Of the workspace's crates, a core may depend only on the shared ones, separated by |.
 SHARED = cody-dsp|cody-model
-CORES = cody-dsp cody-model cody-reverb-core cody-cut-core
+CORES = cody-dsp cody-model cody-reverb-core cody-cut-core cody-kick-core
 
 # The plugins of the suite, as cargo xtask bundles them, see bundler.toml.
 PLUGINS = cody-reverb cody-cut
