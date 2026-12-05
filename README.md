@@ -1,20 +1,22 @@
-# Cody Reverb
+# Cody Sound Suite
 
-Cody Reverb is an algorithmic stereo reverb as a VST3 and CLAP plugin for Windows, macOS and Linux, written in Rust: a feedback delay network with pre-delay and ducking, four effects in an order of your choice (degrade, flanger, chorus, distortion), and an EQ before and after. It is meant to sound the same at every sample rate and to need only a few percent of one CPU core.
+The Cody Sound Suite is a set of three audio plugins, as VST3 and CLAP for Windows, macOS and Linux, written in Rust on [nice-plug](https://codeberg.org/RustAudio/nice-plug):
 
-> **Early development.** So far Cody Reverb is the reverb, with its pre-delay, echoes and ducking, the four effects in an order of your choice and the two EQs, in a window of its own, with presets and a randomizer.
+| Plugin | What it is |
+|---|---|
+| [Cody Reverb](#cody-reverb) | An algorithmic stereo reverb: a feedback delay network with pre-delay and ducking, four effects in an order of your choice and an EQ before and after |
+| [Cody Cut](#cody-cut) | A breakbeat cutter: cuts, repeats and rolls the last bars in the DAW's tempo, after Nick Collins' BBCut |
+| [Cody Kick](#cody-kick) | A kick drum synthesizer for hardstyle, rawstyle, techno and drum and bass, played by MIDI notes |
 
-The same archives hold two more plugins of the same suite: [Cody Cut](#cody-cut), a breakbeat cutter, and [Cody Kick](#cody-kick), a kick drum synthesizer.
+All three are meant to sound the same at every sample rate from 44.1 to 192 kHz, and none has latency. Each has a window of its own, factory presets, preset files and a randomizer. The windows, parameter names and values follow the language of your operating system: German on German systems, English on all others.
 
-## The window
-
-The window has three tabs: **Main** with the reverb's main controls, the effects' switches and mixes, their order and the levels; **Details** with every parameter of the reverb and the effects; and **EQ** with the curves of both EQs. Drag a slider, double-click it to reset it, or click its value and type one, e.g. `2.5 s` or `250 ms`. **About** names the version, the license, the libraries and the research.
+> **Early development.** There is no release yet: the downloads below are the latest builds of `main`.
 
 ## Installing
 
-Cody Reverb runs in any DAW that loads VST3 or CLAP plugins.
+The plugins run in any DAW that loads VST3 or CLAP plugins.
 
-Download the archive for your system from the pre-release [`snapshot`](https://github.com/FionaPreroll/cody-reverb/releases/tag/snapshot), which always has the latest build of `main`, or from a [release](https://github.com/FionaPreroll/cody-reverb/releases) once there is one:
+Download the archive for your system from the pre-release [`snapshot`](https://github.com/FionaPreroll/cody-sound-suite/releases/tag/snapshot), which always has the latest build of `main`, or from a [release](https://github.com/FionaPreroll/cody-sound-suite/releases) once there is one:
 
 | System | Archive | Copy `CodyReverb.vst3`, `CodyCut.vst3` and `CodyKick.vst3` to | Copy `CodyReverb.clap`, `CodyCut.clap` and `CodyKick.clap` to |
 |---|---|---|---|
@@ -34,13 +36,25 @@ xattr -dr com.apple.quarantine ~/Library/Audio/Plug-Ins/VST3/CodyKick.vst3 ~/Lib
 
 Then let your DAW rescan its plugins again.
 
-## Presets
+## Presets and the randomizer
 
-The bar under the tabs holds the presets. Pick one of the twelve factory presets from the list, from a small room to an endless pad, or **Load…** a preset file and **Save…** the current settings as one. Preset files are JSON, so they can be read and shared; a file from a newer version of Cody Reverb is refused with a message rather than read wrongly.
+Every plugin has the same bar under its tabs. Pick one of the factory presets from the list, or **Load…** a preset file and **Save…** the current settings as one. Preset files are JSON, so they can be read and shared; a file from a newer version of the plugin, or one of another plugin, is refused with a message rather than read wrongly.
 
-**Randomize** sets the parameters to random values within ranges that still sound like a reverb, and switches each effect and EQ on with a chance of a quarter. It leaves the levels, the bypass and the freeze alone, and every parameter whose box in front of its name is ticked: tick the box of a parameter to keep it. The ticked boxes are saved with the project.
+**Randomize** sets the parameters to random values within ranges that still sound good, and leaves alone every parameter whose box in front of its name is ticked: tick the box of a parameter to keep it. The ticked boxes are saved with the project. Each plugin's section says what else the randomizer leaves alone.
 
-## Parameters
+## Cody Reverb
+
+Cody Reverb is an algorithmic stereo reverb: a feedback delay network with pre-delay and ducking, four effects in an order of your choice (degrade, flanger, chorus, distortion), and an EQ before and after. It needs only a few percent of one CPU core.
+
+### The window
+
+The window has three tabs: **Main** with the reverb's main controls, the effects' switches and mixes, their order and the levels; **Details** with every parameter of the reverb and the effects; and **EQ** with the curves of both EQs. Drag a slider, double-click it to reset it, or click its value and type one, e.g. `2.5 s` or `250 ms`. **About** names the version, the license, the libraries and the research.
+
+### Presets
+
+Cody Reverb has twelve factory presets, from a small room to an endless pad. Its randomizer switches each effect and EQ on with a chance of a quarter, and leaves the levels, the bypass and the freeze alone.
+
+### Parameters
 
 | Parameter | Range | What it does |
 |---|---|---|
@@ -68,7 +82,7 @@ The bar under the tabs holds the presets. Pick one of the twelve factory presets
 | Output | −24 to +12 dB | The output level |
 | Bypass | on, off | Passes the signal through unchanged |
 
-Every change is smoothed or faded, so turning or automating a parameter doesn't click; a new effect order briefly fades to the signal without the reverb and the effects, for 20 ms. The plugin sounds the same at every sample rate from 44.1 to 192 kHz, except the degrade, which folds back a little differently, and has no latency. The parameter names and values follow the language of your operating system: German on German systems, English on all others.
+Every change is smoothed or faded, so turning or automating a parameter doesn't click; a new effect order briefly fades to the signal without the reverb and the effects, for 20 ms. The plugin sounds the same at every sample rate from 44.1 to 192 kHz, except the degrade, which folds back a little differently, and has no latency.
 
 ## Cody Cut
 
@@ -80,7 +94,11 @@ Cody Cut is a breakbeat cutter: while your DAW plays, it records its input and p
 
 A phrase can end in a roll, and single cuts can play backwards, higher or lower, stop like tape, be gated, crushed or filtered, each by its chance. Cuts begin on the transients of what they play, the hit of a drum a few milliseconds off the grid, which an onset detector after SuperFlux finds in the input. Three MIDI keys play it live: C1 cuts while held, even with the cutting off, D1 rolls the step where it was struck, and E1 plays the cuts that start backwards.
 
-The window has two tabs, **Cuts** and **Effects**, and both show the cut plan of the phrase that plays: each cut as a block with the step of a bar it plays from and the marks of its effects, and the playhead. Seven factory presets, preset files and the randomizer work as in Cody Reverb.
+### The window
+
+The window has two tabs, **Cuts** and **Effects**, and both show the cut plan of the phrase that plays: each cut as a block with the step of a bar it plays from and the marks of its effects, and the playhead. It has seven factory presets; preset files and the randomizer work as described in [Presets and the randomizer](#presets-and-the-randomizer), and the randomizer also leaves the output level, the mix, the bypass and the switch of the cutting alone.
+
+### Parameters
 
 | Parameter | Range | What it does |
 |---|---|---|
@@ -103,7 +121,11 @@ The window has two tabs, **Cuts** and **Effects**, and both show the cut plan of
 
 Cody Kick is a kick drum synthesizer for hardstyle, rawstyle, techno and drum and bass, an instrument played by MIDI notes. Each note strikes a kick: an oscillator whose pitch falls along a curve from its start through five points into the tail, whose note is the key struck, so the kick follows the key of the song; a punch on top, a click or noise; up to four stages of distortion in series; and, if you like, a reverse bass that swells after each kick into the next beat, in the DAW's tempo, and that the kick ducks. A new kick cuts the one before, without a click. It has no latency and sounds the same at every sample rate from 44.1 to 192 kHz.
 
-The window has three tabs. **Kick** and **Curve** show the pitch curve over the level: drag a circle to move a point, its time to the side and its pitch up and down, drag a diamond to bend the way to it, and double-click either to reset it. The time runs on a square-root scale, so the first milliseconds, where the pitch falls fastest, get room. **Kick** holds the tone, the level, the punch and the reverse bass; **Load sample…** under the punch picks a WAV file for the punch, 8 to 32 bits or 32-bit floats at 8 to 384 kHz, of which the first two seconds play, mixed to one channel. The project remembers where the file is and loads it again; if it is gone, the punch stays silent until you load it anew. **Curve** holds the points of the curve in a table, and **Distortion** the four stages. Seven factory presets, from Euphoric and Rawstyle to Boom, preset files and the randomizer work as in Cody Reverb; the randomizer leaves the tuning, the velocity, the pitch of the tail and of the reverse bass, the output level and the bypass alone.
+### The window
+
+The window has three tabs. **Kick** and **Curve** show the pitch curve over the level: drag a circle to move a point, its time to the side and its pitch up and down, drag a diamond to bend the way to it, and double-click either to reset it. The time runs on a square-root scale, so the first milliseconds, where the pitch falls fastest, get room. **Kick** holds the tone, the level, the punch and the reverse bass; **Load sample…** under the punch picks a WAV file for the punch, 8 to 32 bits or 32-bit floats at 8 to 384 kHz, of which the first two seconds play, mixed to one channel. The project remembers where the file is and loads it again; if it is gone, the punch stays silent until you load it anew. **Curve** holds the points of the curve in a table, and **Distortion** the four stages. It has seven factory presets, from Euphoric and Rawstyle to Boom; preset files and the randomizer work as described in [Presets and the randomizer](#presets-and-the-randomizer), and the randomizer also leaves the tuning, the velocity, the pitch of the tail and of the reverse bass, the output level and the bypass alone.
+
+### Parameters
 
 | Parameter | Range | What it does |
 |---|---|---|
@@ -120,12 +142,15 @@ The window has three tabs. **Kick** and **Curve** show the pitch curve over the 
 | Reverse bass, level, length, pitch, bend, ducking | on, off; 0 to 100 %, 12.5 to 75 % of a beat, −24 to +24 semitones, −100 to 100 %, 0 to 100 % | The tone that swells into the next beat: how loud, how long before the beat, how far from the tail, how it swells, and how much the kick lowers it |
 | Output, Bypass | −24 to +12 dB, on, off | The output level and the bypass |
 
-## Documentation
+## Source code and documentation
+
+The suite is one Cargo workspace. Each plugin has a core with its logic, signal processing and texts in plain Rust (`crates/cody-reverb-core`, `crates/cody-cut-core`, `crates/cody-kick-core`), and a thin plugin crate that connects it to the hosts through nice-plug (`crates/cody-reverb`, `crates/cody-cut`, `crates/cody-kick`). What the plugins share is in `crates/cody-dsp` (the signal processing), `crates/cody-model` (languages, parameter specs, presets and the randomizer), `crates/cody-glue` (the host parameters) and `crates/cody-gui` (the parts of the window). `make bundle` builds all six bundles into `target/bundled`.
 
 - [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md): how the plugins work inside
 - [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md): building, testing, CI and releasing, and how to contribute
 - [CHANGELOG.md](CHANGELOG.md): what changed in each version
+- [Issues](https://github.com/FionaPreroll/cody-sound-suite/issues): bugs and ideas
 
 ## License
 
-Cody Reverb, Cody Cut and Cody Kick are licensed under the [GNU General Public License v3.0 only](LICENSE). Its VST3 support uses the bindings of the [vst3](https://github.com/coupler-rs/vst3-rs) crate, under the MIT or Apache-2.0 license, like Steinberg's VST3 SDK, which has been under the MIT license since version 3.8. Its window has egui's fonts built in, Ubuntu Light under the Ubuntu Font Licence 1.0 and Noto Emoji under the SIL Open Font License 1.1, which allow bundling them with any software.
+Cody Reverb, Cody Cut and Cody Kick are licensed under the [GNU General Public License v3.0 only](LICENSE). They are built on [nice-plug](https://codeberg.org/RustAudio/nice-plug), the community's successor of nih-plug, under the ISC license, from the suite's [fork](https://github.com/FionaPreroll/nih-plug). Their VST3 support uses the bindings of the [vst3](https://github.com/coupler-rs/vst3-rs) crate, under the MIT or Apache-2.0 license, like Steinberg's VST3 SDK, which has been under the MIT license since version 3.8. Their windows have egui's fonts built in, Ubuntu Light under the Ubuntu Font Licence 1.0, Hack under the MIT License and the Bitstream Vera License, and a few icons of emoji-icon-font under the MIT License, which allow bundling them with any software.
