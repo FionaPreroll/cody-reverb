@@ -1,7 +1,7 @@
 name: Plugin bundles and releases
-# The VST3 and CLAP bundles of Cody Reverb for Linux (x86_64), Windows (x86_64) and macOS (one
-# universal bundle for Intel and Apple silicon), each built, tested and checked on its system: the
-# CLAP bundle with clap-validator, the VST3 bundle with pluginval. For each commit on main, they
+# The VST3 and CLAP bundles of the plugins, Cody Reverb and Cody Cut, for Linux (x86_64), Windows
+# (x86_64) and macOS (one universal bundle for Intel and Apple silicon), each built, tested and
+# checked on its system: the CLAP bundles with clap-validator, the VST3 bundles with pluginval. For each commit on main, they
 # replace the files of the pre-release "snapshot", whose tag moves to that commit. A version tag,
 # e.g. v0.1.0, publishes them as the release of that version, with the version's section of
 # CHANGELOG.md as notes, see Changelog and versions in docs/DEVELOPMENT.md. Pull requests only
@@ -36,6 +36,9 @@ env:
   # pluginval's release binaries, pinned by their checksums in the matrix below. Bump deliberately,
   # with the new checksums.
   PLUGINVAL_VERSION: "v1.0.4"
+  # The packages of the plugins and the names of their bundles, see bundler.toml.
+  PACKAGES: "-p cody-reverb -p cody-cut"
+  BUNDLES: "CodyReverb CodyCut"
 jobs:
   build:
     name: Bundle and check (${{ matrix.name }})
@@ -88,19 +91,25 @@ jobs:
       - name: Run tests
         # On each system, as the plugin crate reads the system's locale.
         run: cargo test --workspace --locked
-      - name: Bundle the plugin
-        run: cargo run --locked --package xtask --release -- "$BUNDLE" cody-reverb --release --locked
+      - name: Bundle the plugins
+        # PACKAGES holds several arguments, so it isn't quoted.
+        run: cargo run --locked --package xtask --release -- "$BUNDLE" $PACKAGES --release --locked
       - name: Sign the bundles ad hoc (macOS)
         # Apple silicon only loads signed code. An ad-hoc signature isn't notarized: Gatekeeper
         # still asks, see Installing in the README.
         if: runner.os == 'macOS'
         run: |
-          codesign --force --deep --sign - target/bundled/CodyReverb.vst3
-          codesign --force --deep --sign - target/bundled/CodyReverb.clap
+          for name in $BUNDLES; do
+            codesign --force --deep --sign - "target/bundled/$name.vst3"
+            codesign --force --deep --sign - "target/bundled/$name.clap"
+          done
       - name: Install clap-validator
         run: cargo install --locked --git https://github.com/free-audio/clap-validator --tag "$CLAP_VALIDATOR_TAG" clap-validator
-      - name: Check the CLAP bundle (clap-validator)
-        run: clap-validator validate target/bundled/CodyReverb.clap
+      - name: Check the CLAP bundles (clap-validator)
+        run: |
+          for name in $BUNDLES; do
+            clap-validator validate "target/bundled/$name.clap"
+          done
       - name: Install pluginval
         # Only the archive with the checksum pinned above. GitHub's release downloads fail now and
         # then halfway, so curl tries again, on any error.
@@ -125,17 +134,22 @@ jobs:
           else
             unzip -q pluginval.zip -d pluginval
           fi
-      - name: Check the VST3 bundle (pluginval)
-        # The strictest level, without the tests that open the plugin's window, as the runners
-        # have no display; screenshots.yml opens it on Xvfb.
+      - name: Check the VST3 bundles (pluginval)
+        # The strictest level, without the tests that open the plugins' windows, as the runners
+        # have no display; screenshots.yml opens them on Xvfb.
         run: |
-          "$PLUGINVAL_EXE" --strictness-level 10 --skip-gui-tests --validate-in-process \
-            --validate target/bundled/CodyReverb.vst3
+          for name in $BUNDLES; do
+            "$PLUGINVAL_EXE" --strictness-level 10 --skip-gui-tests --validate-in-process \
+              --validate "target/bundled/$name.vst3"
+          done
       - name: Pack the bundles
         run: |
           rm -rf pluginval pluginval.zip
           mkdir -p "$ARCHIVE"
-          cp -R target/bundled/CodyReverb.vst3 target/bundled/CodyReverb.clap README.md CHANGELOG.md LICENSE "$ARCHIVE/"
+          for name in $BUNDLES; do
+            cp -R "target/bundled/$name.vst3" "target/bundled/$name.clap" "$ARCHIVE/"
+          done
+          cp README.md CHANGELOG.md LICENSE "$ARCHIVE/"
           if [ "$RUNNER_OS" = Windows ]; then
             7z a -tzip "$ARCHIVE.zip" "$ARCHIVE" > /dev/null
           else
@@ -219,7 +233,7 @@ jobs:
           | macOS, Intel and Apple silicon | \`cody-reverb-macos-universal.zip\` |
           | Linux, x86_64 | \`cody-reverb-linux-x86_64.zip\` |
 
-          Each archive holds \`CodyReverb.vst3\` and \`CodyReverb.clap\`, with the README, the changelog and the license. See [Installing]($GITHUB_SERVER_URL/$GH_REPO#installing) in the README for where they go.
+          Each archive holds the plugins as \`CodyReverb.vst3\`, \`CodyReverb.clap\`, \`CodyCut.vst3\` and \`CodyCut.clap\`, with the README, the changelog and the license. See [Installing]($GITHUB_SERVER_URL/$GH_REPO#installing) in the README for where they go.
 
           To check a download, compare its checksum, and verify with the [GitHub CLI](https://cli.github.com) that this repository's workflow built it:
 

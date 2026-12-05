@@ -4,6 +4,8 @@ Cody Reverb is an algorithmic stereo reverb as a VST3 and CLAP plugin for Window
 
 > **Early development.** So far Cody Reverb is the reverb, with its pre-delay, echoes and ducking, the four effects in an order of your choice and the two EQs, in a window of its own, with presets and a randomizer.
 
+The same archives hold [Cody Cut](#cody-cut), a breakbeat cutter of the same suite.
+
 ## The window
 
 The window has three tabs: **Main** with the reverb's main controls, the effects' switches and mixes, their order and the levels; **Details** with every parameter of the reverb and the effects; and **EQ** with the curves of both EQs. Drag a slider, double-click it to reset it, or click its value and type one, e.g. `2.5 s` or `250 ms`. **About** names the version, the license, the libraries and the research.
@@ -14,7 +16,7 @@ Cody Reverb runs in any DAW that loads VST3 or CLAP plugins.
 
 Download the archive for your system from the pre-release [`snapshot`](https://github.com/FionaPreroll/cody-reverb/releases/tag/snapshot), which always has the latest build of `main`, or from a [release](https://github.com/FionaPreroll/cody-reverb/releases) once there is one:
 
-| System | Archive | Copy `CodyReverb.vst3` to | Copy `CodyReverb.clap` to |
+| System | Archive | Copy `CodyReverb.vst3` and `CodyCut.vst3` to | Copy `CodyReverb.clap` and `CodyCut.clap` to |
 |---|---|---|---|
 | Windows 10 or newer (x86_64) | `cody-reverb-windows-x86_64.zip` | `C:\Program Files\Common Files\VST3` | `C:\Program Files\Common Files\CLAP` |
 | macOS (Intel and Apple silicon) | `cody-reverb-macos-universal.zip` | `~/Library/Audio/Plug-Ins/VST3` | `~/Library/Audio/Plug-Ins/CLAP` |
@@ -26,6 +28,7 @@ On macOS, the bundles are signed ad hoc but not notarized, so macOS may refuse t
 
 ```sh
 xattr -dr com.apple.quarantine ~/Library/Audio/Plug-Ins/VST3/CodyReverb.vst3 ~/Library/Audio/Plug-Ins/CLAP/CodyReverb.clap
+xattr -dr com.apple.quarantine ~/Library/Audio/Plug-Ins/VST3/CodyCut.vst3 ~/Library/Audio/Plug-Ins/CLAP/CodyCut.clap
 ```
 
 Then let your DAW rescan its plugins again.
@@ -66,12 +69,41 @@ The bar under the tabs holds the presets. Pick one of the twelve factory presets
 
 Every change is smoothed or faded, so turning or automating a parameter doesn't click; a new effect order briefly fades to the signal without the reverb and the effects, for 20 ms. The plugin sounds the same at every sample rate from 44.1 to 192 kHz, except the degrade, which folds back a little differently, and has no latency. The parameter names and values follow the language of your operating system: German on German systems, English on all others.
 
+## Cody Cut
+
+Cody Cut is a breakbeat cutter: while your DAW plays, it records its input and plays the last bars again in new cuts, repeats and rolls, in the DAW's tempo and time signature, without latency. Each phrase of one, two or four bars gets a plan of its own from the settings and the seed, so the same settings and seed cut the same phrase the same way. It follows the ideas of Nick Collins' BBCut library in three styles:
+
+- **Classic**: blocks of odd sizes, three, five or seven steps, repeated, which cut across the beat.
+- **Warp**: statements and rolls, even ones and ones that speed up.
+- **Change ringing**: the blocks of a bar swapped in the pattern of four bells.
+
+A phrase can end in a roll, and single cuts can play backwards, higher or lower, stop like tape, be gated, crushed or filtered, each by its chance. Cuts begin on the transients of what they play, the hit of a drum a few milliseconds off the grid, which an onset detector after SuperFlux finds in the input. Three MIDI keys play it live: C1 cuts while held, even with the cutting off, D1 rolls the step where it was struck, and E1 plays the cuts that start backwards.
+
+The window has two tabs, **Cuts** and **Effects**, and both show the cut plan of the phrase that plays: each cut as a block with the step of a bar it plays from and the marks of its effects, and the playhead. Seven factory presets, preset files and the randomizer work as in Cody Reverb.
+
+| Parameter | Range | What it does |
+|---|---|---|
+| Cutting | on, off | Cuts while the DAW plays; off, the input passes, but C1 still cuts |
+| Style | Classic, Warp, Change ringing | How the phrase is cut |
+| Grid | 1/8, 1/16, 1/32, 1/8 and 1/16 triplets | The smallest step of the cuts |
+| Phrase | 1, 2 or 4 bars | How long a plan lasts |
+| Density | 0 to 100 % | The chance that a block is cut rather than played as it came in |
+| Repeats | 1 to 4 | The most times a cut plays in a row |
+| Chaos | 0 to 100 % | The chance that a cut plays from another place of the bar than its own |
+| Seed | 0 to 999 | The number the plans follow |
+| Roll chance, Roll length, Roll speed, Acceleration | 0 to 100 %, 12.5 to 100 % of a bar, 1 to 4 per step, 0.5 to 0.95 × | The roll at the end of a phrase: how often, how long, how fast, and how much faster each cut of a warp roll gets |
+| Fade | 0.5 to 20 ms | The crossfade at the edges of the cuts |
+| Snap to transients, Snap range, Sensitivity | on, off, 1 to 50 ms, 0 to 100 % | Moves the beginning of a cut to the nearest transient within the range; a higher sensitivity finds softer ones |
+| Reverse, Pitch, Tape stop, Gate, Crush, Filter | 0 to 100 % | The chance of each effect on a cut |
+| Pitch range, Gate length, Crush bits, Crush rate | 1 to 24 semitones, 10 to 90 %, 2 to 16 bits, 1 to 22.05 kHz | How far a cut plays higher or lower at most, how much of it a gate lets through, and the crusher |
+| Mix, Output, Bypass | 0 to 100 %, −24 to +12 dB, on, off | The share of the cuts against the input, the output level, and the bypass |
+
 ## Documentation
 
-- [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md): how the plugin works inside
+- [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md): how the plugins work inside
 - [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md): building, testing, CI and releasing, and how to contribute
 - [CHANGELOG.md](CHANGELOG.md): what changed in each version
 
 ## License
 
-Cody Reverb is licensed under the [GNU General Public License v3.0 only](LICENSE). Its VST3 support uses nih-plug's VST3 bindings, which are licensed under the GPLv3 as well. Its window has egui's fonts built in, Ubuntu Light under the Ubuntu Font Licence 1.0 and Noto Emoji under the SIL Open Font License 1.1, which allow bundling them with any software.
+Cody Reverb and Cody Cut are licensed under the [GNU General Public License v3.0 only](LICENSE). Its VST3 support uses nih-plug's VST3 bindings, which are licensed under the GPLv3 as well. Its window has egui's fonts built in, Ubuntu Light under the Ubuntu Font Licence 1.0 and Noto Emoji under the SIL Open Font License 1.1, which allow bundling them with any software.

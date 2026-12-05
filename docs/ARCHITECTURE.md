@@ -1,6 +1,6 @@
 # Architecture
 
-How Cody Reverb is built inside: its crates, its threads, the path of the signal and the window. So far the plugin is the reverb with its pre-delay, echoes and ducking, four effects in an order of the user's choice, an EQ before and after them, dry/wet, wet level, output level and bypass, a window for all of it, and presets with a randomizer.
+How the plugins of the suite are built inside: their crates, their threads, the path of the signal and the window. [Cody Cut](#cody-cut), the breakbeat cutter, has a section of its own at the end. So far Cody Reverb is the reverb with its pre-delay, echoes and ducking, four effects in an order of the user's choice, an EQ before and after them, dry/wet, wet level, output level and bypass, a window for all of it, and presets with a randomizer.
 
 ## Crates
 
@@ -9,19 +9,20 @@ How Cody Reverb is built inside: its crates, its threads, the path of the signal
 | `crates/cody-dsp` | The signal processing that the plugins of the suite share, as plain Rust: the building blocks (`delay`, `filter`, `biquad`, `halfband`, `hadamard`, `lfo`, `smooth`, `envelope`), a recording of the last seconds read at any position (`record`), the FFT (`fft`), an onset detector after SuperFlux (`onset`), the host's tempo, position and notes (`time`), levels and ramps (`gain`), the four effects with their switch (`effects`), the EQ (`eq`) and the measurements of the sound (`analysis`). It knows no parameters: each block takes settings in seconds, Hz and dB. | nothing |
 | `crates/cody-model` | What the plugins of the suite share beyond their signal processing, as plain Rust: the languages and the texts they share (`i18n`), the specs of parameters with their units and how their values read as text (`spec`), the presets as JSON files (`preset`), the randomizer with its locks (`random`) and the checks of their fuzz targets (`fuzz`). Presets and randomizer work on a plugin's parameters by their indices, through the trait `model::Model`, which each core implements once. | `cody-dsp`, serde, serde_json |
 | `crates/cody-reverb-core` | The logic as plain Rust: the reverb (`reverb`), the settings of the effects and the EQs from the parameters (`effects`, `eq`), the chain with its order (`chain`), the processing of the plugin (`engine`), the specs of its parameters (`params`), its texts (`i18n`), what the about window lists (`about`), its model for the shared code (`model`), its presets and their format (`preset`, `factory`), the ranges of its randomizer and its locks (`random`), the entry points of the fuzz targets (`fuzz`) and the reverb's impulse response (`analysis`). | `cody-dsp`, `cody-model`; serde and serde_json, for the locks; no crate with plugin APIs, GUI or I/O, `make lint` checks it |
-| `crates/cody-cut-core` | The logic of Cody Cut, a breakbeat cutter, as plain Rust: the plan of the cuts of a phrase from the settings, the seed and the phrase's number, in three styles after Nick Collins' `BBCut`, with the effects of each cut (`plan`), the processing, which records the input and plays the cuts of the plan in time with the host, the keys that cut, roll and reverse by MIDI, and the snapping of cuts to the transients the onset detector finds (`engine`), the specs of its parameters (`params`), its texts (`i18n`), what the about window lists (`about`), its model for the shared code (`model`), its factory presets (`factory`), the ranges of its randomizer and its locks (`random`) and the entry points of the fuzz targets (`fuzz`). Its plugin follows in a later change. | `cody-dsp`, `cody-model`; serde and serde_json, for the locks; no crate with plugin APIs, GUI or I/O, `make lint` checks it |
-| `crates/cody-glue` | The translation between nih-plug and a plugin's model that the plugins of the suite share: the macro `params!`, which makes a plugin's host parameters from its parameter table, with the IDs nih-plug's `#[derive(Params)]` reads, the size of the window, the locks and the name of the last preset that the project saves, and the functions that read them by the core's parameters; nih-plug's parameters for the specs of `cody-model` (`HostParam`); what the window needs of them (`Host`); and the language of the system (`system_lang`). | `cody-model`, nih-plug, nih_plug_egui, sys-locale; no plugin's core, `make lint` checks it |
+| `crates/cody-cut-core` | The logic of Cody Cut, a breakbeat cutter, as plain Rust: the plan of the cuts of a phrase from the settings, the seed and the phrase's number, in three styles after Nick Collins' `BBCut`, with the effects of each cut (`plan`), the processing, which records the input and plays the cuts of the plan in time with the host, the keys that cut, roll and reverse by MIDI, and the snapping of cuts to the transients the onset detector finds (`engine`), the blocks of the cut plan that the window draws (`view`), the specs of its parameters (`params`), its texts (`i18n`), what the about window lists (`about`), its model for the shared code (`model`), its factory presets (`factory`), the ranges of its randomizer and its locks (`random`) and the entry points of the fuzz targets (`fuzz`). | `cody-dsp`, `cody-model`; serde and serde_json, for the locks; no crate with plugin APIs, GUI or I/O, `make lint` checks it |
+| `crates/cody-glue` | The translation between nih-plug and a plugin's model that the plugins of the suite share: the macro `params!`, which makes a plugin's host parameters from its parameter table, with the IDs nih-plug's `#[derive(Params)]` reads, the size of the window, the locks and the name of the last preset that the project saves, and the functions that read them by the core's parameters; nih-plug's parameters for the specs of `cody-model` (`HostParam`); what the window needs of them (`Host`); where the host's transport stands, which the audio thread leaves for the window (`Playhead`); and the language of the system (`system_lang`). | `cody-model`, nih-plug, nih_plug_egui, sys-locale; no plugin's core, `make lint` checks it |
 | `crates/cody-gui` | The parts of the window that the plugins of the suite share, with egui: the look (`theme`), the frame with the header, the tabs, the presets and the about window (`window`), the presets with the dialog for their files (`presets`, `browse`), the about window (`about`), and the rows of parameters with their locks and the curves of EQs (`widgets`). A plugin hands over its parameters by their indices in its model, through the trait `Host` of `cody-glue`, and draws its tabs itself. | `cody-dsp`, `cody-glue`, `cody-model`, nih-plug, nih_plug_egui, rfd; dispatch2 on macOS; no plugin's core, `make lint` checks it |
 | `crates/cody-reverb` | The plugin: nih-plug, the table of the host parameters, from which `cody_glue::params!` makes them, and the tabs of the window (`editor`) in the frame of `cody-gui`. | `cody-reverb-core`, `cody-glue`, `cody-gui`, nih-plug, nih_plug_egui |
-| `xtask` | The bundler, `cargo xtask bundle cody-reverb --release`, and the offline rendering, measuring and benchmarking of the sound, `cargo xtask render`, `measure` and `bench`, see [DEVELOPMENT.md](DEVELOPMENT.md#rendering-and-measuring). | nih-plug's xtask, `cody-reverb-core`, `cody-dsp`, hound, anyhow |
+| `crates/cody-cut` | Cody Cut as a plugin: nih-plug, the table of its host parameters, the host's transport and notes for the core, and the tabs of the window with the cut plan (`editor`) in the frame of `cody-gui`. | `cody-cut-core`, `cody-dsp`, `cody-glue`, `cody-gui`, nih-plug, nih_plug_egui |
+| `xtask` | The bundler, `cargo xtask bundle -p cody-reverb -p cody-cut --release`, and the offline rendering, measuring and benchmarking of the sound, `cargo xtask render`, `measure` and `bench`, see [DEVELOPMENT.md](DEVELOPMENT.md#rendering-and-measuring). | nih-plug's xtask, `cody-reverb-core`, `cody-dsp`, hound, anyhow |
 
-`cody-dsp`, `cody-model`, `cody-glue` and the cores can be tested without a host, to 100 % of their lines and functions. The plugin crate only translates between nih-plug and the core. Further plugins of the suite get a core and a plugin crate of their own and share `cody-dsp`, `cody-model`, `cody-glue` and `cody-gui`; a core depends, of the workspace's crates, only on the shared ones, never on another plugin's core.
+`cody-dsp`, `cody-model`, `cody-glue` and the cores can be tested without a host, to 100 % of their lines and functions. The plugin crates only translate between nih-plug and their core. Further plugins of the suite get a core and a plugin crate of their own and share `cody-dsp`, `cody-model`, `cody-glue` and `cody-gui`; a core depends, of the workspace's crates, only on the shared ones, never on another plugin's core.
 
-`fuzz/` is a workspace of its own with the fuzz targets, see [fuzz/README.md](../fuzz/README.md). `screenshots/` is one too: the plugin as a standalone program, with nih-plug's host for standalone plugins, so CI can take pictures of the window without a DAW, see [DEVELOPMENT.md](DEVELOPMENT.md#screenshots).
+`fuzz/` is a workspace of its own with the fuzz targets, see [fuzz/README.md](../fuzz/README.md). `screenshots/` is one too: the plugins as standalone programs, with nih-plug's host for standalone plugins, so CI can take pictures of the window without a DAW, see [DEVELOPMENT.md](DEVELOPMENT.md#screenshots).
 
 ## Threads
 
-So far only the host's threads run the plugin's code. The audio thread runs `process`, which never allocates, locks or reads files: the engine's delay lines are allocated when the host activates the plugin, for its sample rate, in `initialize`. The window runs on the host's GUI thread and only reads and sets parameters, through nih-plug, which hands their values to the audio thread without locks. The dialog for preset files runs on a thread of its own on Windows and Linux, which also reads or writes the file, and on macOS on the main thread once the window's frame is over, as macOS shows dialogs only there (`crates/cody-gui/src/browse.rs`, after AudioRef's); the window takes the outcome through a mutex in each frame. Nothing of it reaches the audio thread but the parameters. Work that does allocate, e.g. reading preset files, will run on a background thread of the plugin's own, as in AudioRef, and hand its results to the audio thread through lock-free queues.
+So far only the host's threads run the plugin's code. The audio thread runs `process`, which never allocates, locks or reads files: the engine's delay lines are allocated when the host activates the plugin, for its sample rate, in `initialize`. The window runs on the host's GUI thread and only reads and sets parameters, through nih-plug, which hands their values to the audio thread without locks. The dialog for preset files runs on a thread of its own on Windows and Linux, which also reads or writes the file, and on macOS on the main thread once the window's frame is over, as macOS shows dialogs only there (`crates/cody-gui/src/browse.rs`, after AudioRef's); the window takes the outcome through a mutex in each frame. Nothing of it reaches the audio thread but the parameters. Cody Cut's audio thread leaves where the host's transport stood at the end of each block in a `cody_glue::Playhead`, two atomics, which its window reads without locks to draw the playhead. Work that does allocate, e.g. reading preset files, will run on a background thread of the plugin's own, as in AudioRef, and hand its results to the audio thread through lock-free queues.
 
 ## The signal
 
@@ -165,3 +166,62 @@ What the tests hold the reverb to:
 - What the distortion folds back into the band from 20 Hz to 20 kHz stays at least 80 dB below a tone at 44.1 kHz up to a drive of 24 dB, whatever the hardness, 95 dB for the soft shape at 36 dB, and 70 dB for hard clipping at 36 dB, which makes almost a square wave of it.
 - No parameter clicks when it jumps from one end of its range to the other (`tests/clicks.rs`): the peak of the output's second difference after the jump stays below three times that before it, beyond what a rise of the level explains. The degrade and the distortion's drive and hardness are left out, as they sharpen the wave by design.
 - The load, by `cargo xtask bench` on one core of a cloud development container: 2.9 % at 48 kHz with the defaults, 6.4 % with every effect and EQ on, mostly the distortion's oversampling; about four times that at 192 kHz.
+
+## Cody Cut
+
+Cody Cut, a breakbeat cutter, is made of the same parts: its logic in `crates/cody-cut-core`, its plugin in `crates/cody-cut`, and the shared crates. It is described here as far as it differs from Cody Reverb.
+
+### The signal
+
+Stereo in, stereo out, with a latency of 0 samples. The engine (`cody_cut_core::engine::Engine`) records the last 10 seconds of the input (`cody_dsp::record`), two bars of 4/4 down to 48 beats per minute, and plays cuts of it while the host's transport runs, in the host's tempo and time signature (`cody_dsp::time::Transport`). While the transport stands, the input passes.
+
+```text
+in ─┬─ recording ─ cuts of the plan, in up to 3 voices: snap, reverse, pitch, tape stop, gate, crush, filter ─┬─ mix ─ level ─ bypass ─ out
+    ├─ onset detector ─ onsets ─────────────┘ (snap)                                                         │
+    └──────────────────────────────────────────── dry ───────────────────────────────────────────────────────┘
+```
+
+1. **The plan** (`plan`): each phrase of one, two or four bars gets a plan when it begins, from the settings, the seed and the phrase's number: blocks of whole steps of the grid, each a cut that plays once or repeats, plays as it came in, or rolls, after the procedures of Nick Collins' BBCut library as its documentation describes them, implemented anew. Classic follows `BBCutProc11`, blocks of mostly small odd numbers of steps; Warp `WarpCutProc1`, blocks of two to four steps as statements and rolls, even ones and ones that speed up in a geometric series; Change ringing `CampCutProc`, four blocks of a bar that swap places in pairs from bar to bar, as in the plain hunt. A phrase may end in a roll. The chaos moves a cut's source to another step of the bar; each cut gets its effects by their chances. Making a plan doesn't allocate, so the audio thread makes it, and as a plan follows only from its settings, the seed and the phrase, the same phrase cuts the same on every pass and an export sounds as the playback.
+2. **Cuts:** each cut plays in a voice of its own from the recording, at the place its source gives, moved back by whole bars until it lies in what has come in; one that would reach further back than the recording plays the input as it comes. A voice fades in over the fade time while the others fade out, so the edges don't click; up to three play at once.
+3. **Effects of a cut:** reverse; pitch, up to the pitch range higher or lower, read faster or slower as a sampler does; tape stop, slowing down to a stop over the cut; gate, which lets through a share of it; crush, a lower sample rate and fewer bits; filter, a low pass from 400 Hz to 4 kHz or a high pass from 300 Hz to 3 kHz.
+4. **Snapping to transients:** an onset detector (`cody_dsp::onset`) listens to the input, after SuperFlux (Böck and Widmer, DAFx 2013): the spectral flux of a logarithmic filterbank of 24 bands per octave, with a maximum filter across bands that keeps vibrato from counting, and peak picking online. It finds where each transient's attack begins, within a millisecond, and the engine remembers the last 512. With snapping on, a cut begins on the transient nearest to its source within the snap range, but never on what hasn't come in while it plays. The sensitivity sets the detector's threshold.
+5. **MIDI keys:** C1 cuts while held, even with the cutting off; D1 rolls the step where it was struck while held; E1 plays the cuts that start while it is held backwards.
+6. **Mix, output level and bypass:** the cuts against the input, then the level from −24 to +12 dB, and the bypass, each faded.
+
+Times are in beats of the song, which the host's tempo turns into seconds; the fades, the snap range and the detector's windows are in milliseconds, its filterbank in Hz, so Cody Cut sounds the same at every sample rate, which the tests check at 44.1, 48, 96 and 192 kHz. It tells the host to keep it running while its input is silent, as it plays what it recorded.
+
+### The window
+
+The window (`crates/cody-cut/src/editor.rs`) has the same frame as Cody Reverb's, two tabs and the about window:
+
+- **Cuts:** the pattern (cutting, style, grid, phrase, density, repeats, chaos, seed), the rolls, and the mix, fade and output.
+- **Effects:** the chances of the effects with their settings, the snapping to transients, and the MIDI keys.
+
+Both tabs show the cut plan of the phrase that plays: the window makes the plan itself, with the core's planner, from the parameters and where the transport stands, which the playhead tells it, and draws its cuts as blocks colored by kind (as played, cut, repeat, roll), each with the step of a bar it plays from and the marks of its effects (`cody_cut_core::view`), over the grid of steps and bars, with the playhead.
+
+### Presets and parameters
+
+Presets, their files and the randomizer work as Cody Reverb's, with the format `cody-cut-preset`, seven factory presets (`cody_cut_core::factory`), and the fuzz targets `cut_preset_file` and `cut_saved_locks`. The randomizer leaves the switches of the cutting and the snapping, the mix, the output level and the bypass alone.
+
+| ID | Name (English, German) | Range | Default |
+|---|---|---|---|
+| `output` | Output, Ausgang | −24 to +12 dB | 0 dB |
+| `bypass` | Bypass, Umgehen | on, off; the host's bypass | off |
+| `mix` | Mix, Mischung | 0 to 100 % | 100 % |
+| `cut_on` | Cutting, Schneiden | on, off | on |
+| `style` | Style, Verfahren | Classic, Warp, Change ringing | Classic |
+| `grid` | Grid, Raster | 1/8, 1/16, 1/32, 1/8 triplets, 1/16 triplets | 1/16 |
+| `phrase` | Phrase, Phrase | 1, 2, 4 bars | 2 bars |
+| `density` | Density, Dichte | 0 to 100 % | 60 % |
+| `repeats` | Repeats, Wiederholungen | 1 to 4 | 2 |
+| `chaos` | Chaos, Chaos | 0 to 100 % | 50 % |
+| `roll_chance`, `roll_length` | Roll chance, Roll-Chance; Roll length, Roll-Länge | 0 to 100 %; 12.5 to 100 % of a bar | 30 %; 50 % |
+| `roll_speed`, `accel` | Roll speed, Roll-Tempo; Acceleration, Beschleunigung | 1 to 4 per step; 0.5 to 0.95 × | 2; 0.8 × |
+| `seed` | Seed, Seed | 0 to 999 | 1 |
+| `fade` | Fade, Überblendung | 0.5 to 20 ms, logarithmic | 3 ms |
+| `snap`, `snap_range`, `snap_sensitivity` | Snap to transients, Einrastbereich, Empfindlichkeit | on, off; 1 to 50 ms; 0 to 100 % | on; 20 ms; 50 % |
+| `fx_reverse`, `fx_pitch`, `fx_tape`, `fx_gate`, `fx_crush`, `fx_filter` | Reverse, Pitch, Tape stop, Gate, Crush, Filter | 0 to 100 % each | 10 %, 10 %, 5 %, 10 %, 5 %, 10 % |
+| `fx_pitch_range`, `fx_gate_length` | Pitch range, Tonhöhen-Bereich; Gate length, Gate-Länge | 1 to 24 semitones; 10 to 90 % | 12; 50 % |
+| `fx_crush_bits`, `fx_crush_rate` | Crush bits, Bitcrusher Bits; Crush rate, Bitcrusher Rate | 2 to 16 bits; 1 to 22.05 kHz, logarithmic | 6 bits; 8 kHz |
+
+Its IDs, `CLAP_ID` and `VST3_CLASS_ID` in `crates/cody-cut`, never change.

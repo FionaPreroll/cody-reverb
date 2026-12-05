@@ -198,6 +198,42 @@ impl Settings {
     pub fn steps(&self) -> u32 {
         self.steps_per_bar.max(1) * self.bars.max(1)
     }
+
+    /// Where a time in beats lies, in bars of a length in beats: the phrase, numbered from the
+    /// start of the song, and the step in it.
+    #[must_use]
+    pub fn position(&self, beats: f64, bar_beats: f64) -> Position {
+        let step_beats = bar_beats / f64::from(self.steps_per_bar.max(1));
+        let phrase_beats = step_beats * f64::from(self.steps());
+        let phrase = (beats / phrase_beats).floor();
+        let start = phrase * phrase_beats;
+        #[expect(
+            clippy::cast_possible_truncation,
+            reason = "phrases of a song, far below 2^63; NaN is 0"
+        )]
+        let number = phrase as i64;
+        Position {
+            phrase: number,
+            start,
+            step: (beats - start) / step_beats,
+            step_beats,
+            phrase_beats,
+        }
+    }
+}
+
+/// Where a time in beats lies in the phrases, see [`Settings::position`].
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Position {
+    /// The phrase, numbered from the start of the song.
+    pub phrase: i64,
+    /// Where the phrase starts, in beats.
+    pub start: f64,
+    /// The step within the phrase, with its fraction.
+    pub step: f64,
+    /// The length of a step and of the phrase, in beats.
+    pub step_beats: f64,
+    pub phrase_beats: f64,
 }
 
 /// How a cut came about, which the window shows.
@@ -1002,6 +1038,22 @@ mod tests {
         assert!((beats.length - 0.5).abs() < 1e-9);
         assert!((beats.source - 101.0).abs() < 1e-9);
         assert!((Cut::straight(3.0, 1.0).end() - 4.0).abs() < 1e-9);
+    }
+
+    #[test]
+    fn positions_in_phrases_and_steps() {
+        // Sixteenths in 4/4, phrases of two bars: 32 steps of a quarter beat, 8 beats.
+        let settings = Settings::default();
+        let position = settings.position(19.5, 4.0);
+        assert_eq!(position.phrase, 2);
+        assert!((position.start - 16.0).abs() < 1e-12);
+        assert!((position.step - 14.0).abs() < 1e-12);
+        assert!((position.step_beats - 0.25).abs() < 1e-12);
+        assert!((position.phrase_beats - 8.0).abs() < 1e-12);
+        // In 6/8, a bar of three beats.
+        let waltz = Settings::from_params(&|param| param.spec().default, 3.0);
+        assert_eq!(waltz.position(-0.5, 3.0).phrase, -1);
+        assert_eq!(waltz.position(f64::NAN, 3.0).phrase, 0);
     }
 
     #[test]

@@ -509,6 +509,28 @@ dependencies = [
 ]
 
 [[package]]
+name = "cody-cut"
+version = "0.1.0"
+dependencies = [
+ "cody-cut-core",
+ "cody-dsp",
+ "cody-glue",
+ "cody-gui",
+ "nih_plug",
+ "nih_plug_egui",
+]
+
+[[package]]
+name = "cody-cut-core"
+version = "0.1.0"
+dependencies = [
+ "cody-dsp",
+ "cody-model",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "cody-dsp"
 version = "0.1.0"
 
@@ -569,6 +591,7 @@ dependencies = [
 name = "cody-reverb-screenshots"
 version = "0.0.0"
 dependencies = [
+ "cody-cut",
  "cody-reverb",
  "nih_plug",
 ]

@@ -1,6 +1,6 @@
 # Development
 
-How to build, test and release Cody Reverb, its dependencies, and the conventions of the project. [ARCHITECTURE.md](ARCHITECTURE.md) describes the code. The project follows [AudioRef](https://github.com/FionaPreroll/audioref) in its structure, tools and rules.
+How to build, test and release Cody Reverb and Cody Cut, their dependencies, and the conventions of the project. [ARCHITECTURE.md](ARCHITECTURE.md) describes the code. The project follows [AudioRef](https://github.com/FionaPreroll/audioref) in its structure, tools and rules.
 
 ## Getting started
 
@@ -27,14 +27,14 @@ It checks the formatting (`cargo fmt`), runs Clippy and builds the docs with all
 make bundle
 ```
 
-builds the plugin in release mode and writes `CodyReverb.vst3` and `CodyReverb.clap` to `target/bundled`, through nih-plug's bundler (`cargo xtask bundle cody-reverb --release`). In the hosts, the plugin is called "Cody Reverb". On macOS, `cargo xtask bundle-universal cody-reverb --release` writes one bundle for Intel and Apple silicon, as CI does; it needs `rustup target add x86_64-apple-darwin aarch64-apple-darwin`. Copy the bundles where your DAW looks for plugins, see Installing in the README.
+builds the plugins in release mode and writes `CodyReverb.vst3`, `CodyReverb.clap`, `CodyCut.vst3` and `CodyCut.clap` to `target/bundled`, through nih-plug's bundler (`cargo xtask bundle -p cody-reverb -p cody-cut --release`; `PLUGINS` in the `Makefile` lists them). In the hosts, they are called "Cody Reverb" and "Cody Cut". On macOS, `cargo xtask bundle-universal -p cody-reverb -p cody-cut --release` writes one bundle each for Intel and Apple silicon, as CI does; it needs `rustup target add x86_64-apple-darwin aarch64-apple-darwin`. Copy the bundles where your DAW looks for plugins, see Installing in the README.
 
 ## Tests and coverage
 
 `make coverage` runs the tests with [cargo-llvm-cov](https://github.com/taiki-e/cargo-llvm-cov) and fails if they cover less than 100 % of the lines or of the functions (`COVERAGE_MIN` in the `Makefile`).
 It prints a summary per file, writes an HTML report with the covered lines to `target/llvm-cov/html` and an LCOV report to `target/llvm-cov/lcov.info`.
 
-- Coverage leaves out `crates/cody-reverb`, `crates/cody-gui` and `xtask` (`COVERAGE_EXCLUDE` in the `Makefile`): a test can't build nih-plug's `Buffer` or `Transport` without `unsafe`, so it can't call `process`, nor its `ParamSetter` without a host, which the window needs; `xtask` hands over to nih-plug's bundler. The plugin crate stays a thin translation and `cody-gui` only draws; clap-validator and pluginval check the plugin in CI, the screenshots its window. Everything that can be tested without a host goes into the plugin's core, e.g. `cody-reverb-core`, or into `cody-dsp`, `cody-model` or `cody-glue` if other plugins can use it. `cody-glue` is covered too: its tests run its macro on a small plugin of their own.
+- Coverage leaves out the plugin crates, `crates/cody-reverb` and `crates/cody-cut`, and `crates/cody-gui` and `xtask` (`COVERAGE_EXCLUDE` in the `Makefile`): a test can't build nih-plug's `Buffer` or `Transport` without `unsafe`, so it can't call `process`, nor its `ParamSetter` without a host, which the window needs; `xtask` hands over to nih-plug's bundler. The plugin crates stay a thin translation and `cody-gui` only draws; clap-validator and pluginval check the plugin in CI, the screenshots its window. Everything that can be tested without a host goes into the plugin's core, e.g. `cody-reverb-core`, or into `cody-dsp`, `cody-model` or `cody-glue` if other plugins can use it. `cody-glue` is covered too: its tests run its macro on a small plugin of their own.
 - The coverage of a generic function is that of its best instantiation, not of all of them together. Functions that the tests need to call with other types, e.g. readers that fail, take trait objects (`&mut dyn Read`) instead.
 - The signal processing is defined in seconds and Hz, not in samples, and its tests run at several sample rates, e.g. 44.1, 48, 96 and 192 kHz, so a dependence on the rate shows.
 
@@ -67,9 +67,9 @@ make fuzz
 
 ## Screenshots
 
-`make screenshots` takes pictures of the window, in English and German, without a DAW and without a graphics card, as CI does in `screenshots.yml`, and writes them to `target/screenshots`: `en-main.png`, `de-main.png`, and those of the details, the EQ and the about window. It needs Linux and the tools from `utils/install-linux-deps.sh --screenshots`.
+`make screenshots` takes pictures of the plugins' windows, in English and German, without a DAW and without a graphics card, as CI does in `screenshots.yml`, and writes them to `target/screenshots`: `en-main.png`, `de-main.png`, and those of Cody Reverb's details, EQ and about window, and `en-cut-cuts.png`, `en-cut-effects.png` and `en-cut-about.png` of Cody Cut, with their German ones. It needs Linux and the tools from `utils/install-linux-deps.sh --screenshots`.
 
-`utils/screenshots.sh` builds `screenshots/`, the plugin as a standalone program with nih-plug's host for standalone plugins, runs it on Xvfb, drawn by Mesa's software OpenGL, clicks through the tabs with xdotool and takes the pictures with ImageMagick. nih-plug's window asks for a framebuffer with sRGB, which Mesa doesn't offer under Xvfb, so the script builds with a copy of nih-plug at the pinned commit that asks for one without; egui turns the conversion off anyway. Where it clicks follows the header in `crates/cody-gui/src/window.rs` and the names of the tabs: move the points in the script when they change.
+`utils/screenshots.sh` builds `screenshots/`, each plugin as a standalone program with nih-plug's host for standalone plugins, runs it on Xvfb, drawn by Mesa's software OpenGL, clicks through the tabs with xdotool and takes the pictures with ImageMagick. nih-plug's window asks for a framebuffer with sRGB, which Mesa doesn't offer under Xvfb, so the script builds with a copy of nih-plug at the pinned commit that asks for one without; egui turns the conversion off anyway. Where it clicks follows the header in `crates/cody-gui/src/window.rs` and the names of the tabs: move the points in the script when they change.
 
 ## Dependencies
 
@@ -78,7 +78,7 @@ make fuzz
 - **atty:** nih-plug's logger, nih_log, depends on atty, which is unmaintained (RUSTSEC-2024-0375). It only asks whether stderr is a terminal; `deny.toml` ignores the advisory until nih-plug drops it.
 - **serde and serde_json** read and write the presets and the locks, as in AudioRef. **rfd** shows the system's dialog for preset files, through the desktop portal on Linux, so the plugin links no GTK; **dispatch2** queues it on macOS's main thread, as in AudioRef.
 - **ttf-parser:** egui reads its fonts with ttf-parser, which is unmaintained (RUSTSEC-2026-0192). It reads only the fonts built into the plugin, never one from outside; `deny.toml` ignores the advisory until egui moves to skrifa. egui's fonts come under the Ubuntu Font Licence and the SIL Open Font License, which `deny.toml` allows for them only.
-- **vst3-sys and Rust 1.99:** the macros of vst3-sys end expressions with a semicolon, which Rust 1.99 warns of (`semicolon_in_expressions_from_non_local_macros`) and a later Rust will refuse. `crates/cody-reverb` allows the warning; it needs a fix in vst3-sys before Rust turns it into an error.
+- **vst3-sys and Rust 1.99:** the macros of vst3-sys end expressions with a semicolon, which Rust 1.99 warns of (`semicolon_in_expressions_from_non_local_macros`) and a later Rust will refuse. The plugin crates allow the warning; it needs a fix in vst3-sys before Rust turns it into an error.
 - **xtask only:** [hound](https://crates.io/crates/hound) writes the rendered WAV files and [anyhow](https://crates.io/crates/anyhow) carries the errors of the tasks, as in nih-plug's xtask. Neither is part of the plugin.
 - **Pure Rust:** the plugin links no C or C++ libraries. Tools only for development may, e.g. libFuzzer for the fuzz targets.
 

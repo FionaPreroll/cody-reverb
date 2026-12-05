@@ -19,3 +19,4 @@ pub mod model;
 pub mod params;
 pub mod plan;
 pub mod random;
+pub mod view;

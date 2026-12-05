@@ -1,7 +1,8 @@
 //! The translation between nih-plug and the model of a plugin of the suite: its host parameters,
 //! which the macro [`params!`] makes from the plugin's parameter table, nih-plug's parameters for
 //! the parameters of the model ([`HostParam`]), what the shared window needs of them ([`Host`]),
-//! and the language of the system ([`system_lang`]).
+//! where the host's transport stands, for the window ([`Playhead`]), and the language of the
+//! system ([`system_lang`]).
 //!
 //! A plugin lists each parameter once, with its ID, its field and its kind, in the order hosts
 //! show them; the macro makes the struct that nih-plug's `#[derive(Params)]` needs, with the IDs
@@ -16,9 +17,11 @@ use cody_model::model::Model;
 
 mod host;
 mod param;
+mod playhead;
 
 pub use host::Host;
 pub use param::{HostParam, host_param};
+pub use playhead::Playhead;
 
 /// What the code that [`params!`] makes needs, under paths that don't depend on the crates of the
 /// plugin that uses it.
