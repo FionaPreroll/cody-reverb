@@ -41,8 +41,10 @@ crossbeam-queue = "0.3.14"
 cody-reverb-core = { path = "crates/cody-reverb-core" }
 # nice-plug, the community's successor of nih-plug: the fork of the suite, pinned to a commit of its
 # branch `main`, which is nice-plug with two fixes on top, see Dependencies in docs/DEVELOPMENT.md.
-# Keep the revisions the same.
-nice-plug = { git = "https://github.com/FionaPreroll/nih-plug.git", rev = "a0d8ab42a49e7292dd4cb8635f4bfac7876e413f", default-features = false, features = ["editor", "vst3"] }
+# Keep the revisions the same. Like nih-plug before, the plugins flush denormals to zero while they
+# process (unsafe_flush_denormals), so they sound the same, as AudioRef, see Dependencies in
+# docs/DEVELOPMENT.md.
+nice-plug = { git = "https://github.com/FionaPreroll/nih-plug.git", rev = "a0d8ab42a49e7292dd4cb8635f4bfac7876e413f", default-features = false, features = ["editor", "vst3", "unsafe_flush_denormals"] }
 # The window: egui through nice-plug's adapter, from the same fork and commit, with the workaround
 # that gives the window the keyboard focus while it edits text, see Dependencies in
 # docs/DEVELOPMENT.md.
