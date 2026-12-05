@@ -2,17 +2,18 @@ name: Plugin bundles and releases
 # The VST3 and CLAP bundles of the plugins, Cody Reverb, Cody Cut and Cody Kick, for Linux (x86_64),
 # Windows (x86_64) and macOS (one universal bundle for Intel and Apple silicon), each built, tested
 # and checked on its system: the CLAP bundles with clap-validator, the VST3 bundles with pluginval.
-# Each plugin gets an archive of its own per system, e.g. cody-cut-windows-x86_64.zip.
+# Each plugin gets an archive of its own per system, e.g. cody-cut-windows-x86_64.zip, and all of
+# them one more together, e.g. cody-sound-suite-windows-x86_64.zip.
 #
-# For each commit on main, each plugin's archives replace the files of its own pre-release, e.g.
-# "cody-cut-snapshot", whose tag moves to that commit. A version tag, e.g. v0.1.0, publishes the
-# archives of all plugins as the release of that version of the suite, with the version's section
-# of CHANGELOG.md as notes, see Changelog and versions in docs/DEVELOPMENT.md. Pull requests only
-# build and check them, so a change that breaks them shows before it is merged.
+# For each commit on main, the archives of all plugins replace the files of the pre-release
+# "snapshot", whose tag moves to that commit. A version tag, e.g. v0.1.0, publishes them as the
+# release of that version of the suite, with the version's section of CHANGELOG.md as notes, see
+# Changelog and versions in docs/DEVELOPMENT.md. Pull requests only build and check them, so a
+# change that breaks them shows before it is merged.
 #
-# The snapshots change, so release immutability must stay off (Settings, General, Releases). An
-# immutable release takes no new files, its tag doesn't move, and GitHub never lets its tag name be
-# used again, not even after the release and the tag are deleted.
+# The pre-release "snapshot" changes, so release immutability must stay off (Settings, General,
+# Releases). An immutable release takes no new files, its tag doesn't move, and GitHub never lets
+# its tag name be used again, not even after the release and the tag are deleted.
 on:
   push:
     branches: ["main"]
@@ -40,7 +41,7 @@ env:
   # with the new checksums.
   PLUGINVAL_VERSION: "v1.0.4"
   # Each plugin as its package and the name of its bundles, see bundler.toml. The package names its
-  # archives and its snapshot. Keep the matrix of the job snapshot in step.
+  # archives, e.g. cody-cut-linux-x86_64.zip.
   PLUGINS: "cody-reverb:CodyReverb cody-cut:CodyCut cody-kick:CodyKick"
 jobs:
   build:
@@ -152,15 +153,20 @@ jobs:
           done
       - name: Pack the bundles
         # One archive per plugin, e.g. dist/cody-cut-windows-x86_64.zip with CodyCut.vst3,
-        # CodyCut.clap, the README, the changelog and the license.
+        # CodyCut.clap, the README, the changelog and the license, and one with all plugins,
+        # dist/cody-sound-suite-windows-x86_64.zip.
         run: |
           rm -rf pluginval pluginval.zip dist
           mkdir dist
-          for plugin in $PLUGINS; do
-            name=${plugin#*:}
-            archive=${plugin%%:*}-$SYSTEM
+          # pack <archive> <bundle names>: the bundles with the README, the changelog and the
+          # license in dist/<archive>.zip.
+          pack() {
+            archive=$1
+            shift
             mkdir "dist/$archive"
-            cp -R "target/bundled/$name.vst3" "target/bundled/$name.clap" "dist/$archive/"
+            for name in "$@"; do
+              cp -R "target/bundled/$name.vst3" "target/bundled/$name.clap" "dist/$archive/"
+            done
             cp README.md CHANGELOG.md LICENSE "dist/$archive/"
             if [ "$RUNNER_OS" = Windows ]; then
               (cd dist && 7z a -tzip "$archive.zip" "$archive" > /dev/null)
@@ -168,7 +174,13 @@ jobs:
               (cd dist && zip -r -q -y "$archive.zip" "$archive")
             fi
             rm -rf "dist/$archive"
+          }
+          names=()
+          for plugin in $PLUGINS; do
+            pack "${plugin%%:*}-$SYSTEM" "${plugin#*:}"
+            names+=("${plugin#*:}")
           done
+          pack "cody-sound-suite-$SYSTEM" "${names[@]}"
       - name: Upload the archives
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -179,154 +191,29 @@ jobs:
           # Re-running the job replaces the archive of the previous attempt.
           overwrite: true
 
-  snapshot:
-    name: Publish the snapshot of ${{ matrix.title }}
+  publish:
+    name: Publish ${{ github.ref_type == 'tag' && format('release {0}', github.ref_name) || 'pre-release "snapshot"' }}
     needs: build
-    # Commits on main only, not pull requests, tags or other branches started by hand.
-    if: github.ref == 'refs/heads/main'
+    # Commits on main and version tags only, not pull requests or other branches started by hand.
+    if: github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
       contents: write # move the tag, update the release
       id-token: write # sign the attestations
       attestations: write # store the attestations
-    strategy:
-      # One plugin's snapshot that fails doesn't keep the others back.
-      fail-fast: false
-      matrix:
-        # The plugins of PLUGINS above.
-        include:
-          - package: cody-reverb
-            title: Cody Reverb
-            bundle: CodyReverb
-          - package: cody-cut
-            title: Cody Cut
-            bundle: CodyCut
-          - package: cody-kick
-            title: Cody Kick
-            bundle: CodyKick
     env:
       GH_TOKEN: ${{ github.token }}
       GH_REPO: ${{ github.repository }}
-      PACKAGE: ${{ matrix.package }}
-      TITLE: ${{ matrix.title }}
-      NAME: ${{ matrix.bundle }}
-      # The plugin's pre-release, whose tag moves to each new commit on main.
-      TAG: ${{ matrix.package }}-snapshot
+      # The version's own tag, or snapshot, which moves.
+      TAG: ${{ github.ref_type == 'tag' && github.ref_name || 'snapshot' }}
     steps:
-      # For the version and the date of the commit.
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - name: Download the archives
-        # The archives of all plugins, of which this job takes its plugin's.
-        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        with:
-          pattern: bundles-*
-          merge-multiple: true
-          path: all
-      - name: Take the plugin's archives
-        run: |
-          mkdir dist
-          for system in linux-x86_64 windows-x86_64 macos-universal; do
-            mv "all/$PACKAGE-$system.zip" dist/
-          done
-          rm -rf all
-      - name: Write checksums
-        working-directory: dist
-        run: sha256sum -- *.zip | tee SHA256SUMS
-      - name: Attest build provenance
-        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
-        with:
-          subject-path: dist/*.zip
-      - name: Publish the pre-release
-        run: |
-          # A re-run of an older run must not replace the bundles of a newer commit.
-          head=$(gh api "repos/$GH_REPO/commits/main" --jq .sha)
-          if [ "$head" != "$GITHUB_SHA" ]; then
-            echo "::notice::Not published: main is at $head now, its run publishes it."
-            exit 0
-          fi
-
-          # An immutable release takes no new files and its tag doesn't move, see above.
-          if [ "$(gh api "repos/$GH_REPO/immutable-releases" --jq .enabled 2>/dev/null)" = true ]; then
-            echo "::error::Release immutability is on (Settings, General, Releases). The pre-release $TAG takes the files of each new commit, so turn it off."
-            exit 1
-          fi
-          if [ "$(gh api "repos/$GH_REPO/releases/tags/$TAG" --jq .immutable 2>/dev/null)" = true ]; then
-            echo "::error::The pre-release $TAG is immutable and can't change any more. Delete it and its tag, and give the pre-release a new tag name in this workflow: GitHub doesn't let the tag name of an immutable release be used again."
-            exit 1
-          fi
-
-          version=$(sed -n 's/^version = "\(.*\)"$/\1/p' Cargo.toml | head -n 1)
-          date=$(git log -1 --format=%cs)
-          short=${GITHUB_SHA::7}
-          url="$GITHUB_SERVER_URL/$GH_REPO"
-          title="$TITLE: latest build of main ($short, $date)"
-          others=""
-          for plugin in $PLUGINS; do
-            package=${plugin%%:*}
-            [ "$package" = "$PACKAGE" ] || others="${others:+$others, }[\`$package-snapshot\`]($url/releases/tag/$package-snapshot)"
-          done
-          cat > notes.md <<EOF
-          The bundles of $TITLE of the latest commit on \`main\`, [$short]($url/commit/$GITHUB_SHA) of $date: version $version and the [changes since then]($url/blob/$GITHUB_SHA/CHANGELOG.md#unreleased).
-          Each new commit on \`main\` replaces them. The other plugins of the suite have snapshots of their own: $others.
-
-          | System | File |
-          |---|---|
-          | Windows 10 or newer, x86_64 | \`$PACKAGE-windows-x86_64.zip\` |
-          | macOS, Intel and Apple silicon | \`$PACKAGE-macos-universal.zip\` |
-          | Linux, x86_64 | \`$PACKAGE-linux-x86_64.zip\` |
-
-          Each archive holds $TITLE as \`$NAME.vst3\` and \`$NAME.clap\`, with the README, the changelog and the license. See [Installing]($url#installing) in the README for where they go.
-
-          To check a download, compare its checksum, and verify with the [GitHub CLI](https://cli.github.com) that this repository's workflow built it:
-
-          \`\`\`sh
-          sha256sum --check --ignore-missing SHA256SUMS
-          gh attestation verify $PACKAGE-windows-x86_64.zip --repo $GH_REPO
-          \`\`\`
-          EOF
-
-          # Move the tag to this commit, or create it.
-          if gh api "repos/$GH_REPO/git/ref/tags/$TAG" --silent 2>/dev/null; then
-            gh api --method PATCH "repos/$GH_REPO/git/refs/tags/$TAG" -f sha="$GITHUB_SHA" -F force=true --silent
-          else
-            gh api --method POST "repos/$GH_REPO/git/refs" -f ref="refs/tags/$TAG" -f sha="$GITHUB_SHA" --silent
-          fi
-          # Replace the release's files and notes, or create it.
-          if gh release view "$TAG" --json name >/dev/null 2>&1; then
-            # Delete files that this build doesn't have, e.g. after an archive was renamed.
-            for asset in $(gh release view "$TAG" --json assets --jq '.assets[].name'); do
-              [ -e "dist/$asset" ] || gh release delete-asset "$TAG" "$asset" --yes
-            done
-            gh release upload "$TAG" dist/* --clobber
-            gh release edit "$TAG" --prerelease --title "$title" --notes-file notes.md
-          else
-            gh release create "$TAG" dist/* --prerelease --verify-tag --title "$title" --notes-file notes.md
-          fi
-
-  release:
-    name: Publish release ${{ github.ref_name }}
-    needs: build
-    # Version tags only.
-    if: startsWith(github.ref, 'refs/tags/v')
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    permissions:
-      contents: write # create the release
-      id-token: write # sign the attestations
-      attestations: write # store the attestations
-    env:
-      GH_TOKEN: ${{ github.token }}
-      GH_REPO: ${{ github.repository }}
-      TAG: ${{ github.ref_name }}
-    steps:
-      # For the version and its changes.
+      # For the version, its changes and the date of the commit.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
       - name: Check the version tag
+        if: github.ref_type == 'tag'
         run: |
           version=$(sed -n 's/^version = "\(.*\)"$/\1/p' Cargo.toml | head -n 1)
           if [ "$TAG" != "v$version" ]; then
@@ -350,7 +237,7 @@ jobs:
             exit 1
           fi
       - name: Download the archives
-        # The archives of all plugins, <plugin>-<system>.zip.
+        # The archives of each plugin, <plugin>-<system>.zip, and of all, cody-sound-suite-<system>.zip.
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           pattern: bundles-*
@@ -363,7 +250,80 @@ jobs:
         uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
         with:
           subject-path: dist/*.zip
+      - name: Describe the downloads
+        # For the notes of both kinds of releases: a row per plugin, a column per system.
+        run: |
+          {
+            echo "| Plugin | Windows 10 or newer, x86_64 | macOS, Intel and Apple silicon | Linux, x86_64 |"
+            echo "|---|---|---|---|"
+            for plugin in $PLUGINS; do
+              package=${plugin%%:*}
+              # The plugin's name in the hosts, e.g. Cody Cut for CodyCut.
+              title=$(sed 's/\([a-z]\)\([A-Z]\)/\1 \2/g' <<< "${plugin#*:}")
+              echo "| $title | \`$package-windows-x86_64.zip\` | \`$package-macos-universal.zip\` | \`$package-linux-x86_64.zip\` |"
+            done
+            echo "| All plugins | \`cody-sound-suite-windows-x86_64.zip\` | \`cody-sound-suite-macos-universal.zip\` | \`cody-sound-suite-linux-x86_64.zip\` |"
+            echo
+            echo "Each archive holds its plugins as VST3 and CLAP, e.g. \`CodyCut.vst3\` and \`CodyCut.clap\`, with the README, the changelog and the license. See [Installing]($GITHUB_SERVER_URL/$GH_REPO#installing) in the README for where they go."
+            echo
+            echo "To check a download, compare its checksum, and verify with the [GitHub CLI](https://cli.github.com) that this repository's workflow built it:"
+            echo
+            echo '```sh'
+            echo "sha256sum --check --ignore-missing SHA256SUMS"
+            echo "gh attestation verify cody-reverb-windows-x86_64.zip --repo $GH_REPO"
+            echo '```'
+          } > downloads.md
+      - name: Publish the pre-release
+        if: github.ref_type == 'branch'
+        run: |
+          # A re-run of an older run must not replace the bundles of a newer commit.
+          head=$(gh api "repos/$GH_REPO/commits/main" --jq .sha)
+          if [ "$head" != "$GITHUB_SHA" ]; then
+            echo "::notice::Not published: main is at $head now, its run publishes it."
+            exit 0
+          fi
+
+          # An immutable release takes no new files and its tag doesn't move, see above.
+          if [ "$(gh api "repos/$GH_REPO/immutable-releases" --jq .enabled 2>/dev/null)" = true ]; then
+            echo "::error::Release immutability is on (Settings, General, Releases). The pre-release $TAG takes the files of each new commit, so turn it off."
+            exit 1
+          fi
+          if [ "$(gh api "repos/$GH_REPO/releases/tags/$TAG" --jq .immutable 2>/dev/null)" = true ]; then
+            echo "::error::The pre-release $TAG is immutable and can't change any more. Delete it and its tag, and give the pre-release a new tag name in this workflow: GitHub doesn't let the tag name of an immutable release be used again."
+            exit 1
+          fi
+
+          version=$(sed -n 's/^version = "\(.*\)"$/\1/p' Cargo.toml | head -n 1)
+          date=$(git log -1 --format=%cs)
+          short=${GITHUB_SHA::7}
+          url="$GITHUB_SERVER_URL/$GH_REPO"
+          title="Latest build of main ($short, $date)"
+          cat > notes.md <<EOF
+          The plugin bundles of the latest commit on \`main\`, [$short]($url/commit/$GITHUB_SHA) of $date: version $version and the [changes since then]($url/blob/$GITHUB_SHA/CHANGELOG.md#unreleased).
+          Each new commit on \`main\` replaces them.
+
+          EOF
+          cat downloads.md >> notes.md
+
+          # Move the tag to this commit, or create it.
+          if gh api "repos/$GH_REPO/git/ref/tags/$TAG" --silent 2>/dev/null; then
+            gh api --method PATCH "repos/$GH_REPO/git/refs/tags/$TAG" -f sha="$GITHUB_SHA" -F force=true --silent
+          else
+            gh api --method POST "repos/$GH_REPO/git/refs" -f ref="refs/tags/$TAG" -f sha="$GITHUB_SHA" --silent
+          fi
+          # Replace the release's files and notes, or create it.
+          if gh release view "$TAG" --json name >/dev/null 2>&1; then
+            # Delete files that this build doesn't have, e.g. after an archive was renamed.
+            for asset in $(gh release view "$TAG" --json assets --jq '.assets[].name'); do
+              [ -e "dist/$asset" ] || gh release delete-asset "$TAG" "$asset" --yes
+            done
+            gh release upload "$TAG" dist/* --clobber
+            gh release edit "$TAG" --prerelease --title "$title" --notes-file notes.md
+          else
+            gh release create "$TAG" dist/* --prerelease --verify-tag --title "$title" --notes-file notes.md
+          fi
       - name: Publish the release
+        if: github.ref_type == 'tag'
         run: |
           version=${TAG#v}
           url="$GITHUB_SERVER_URL/$GH_REPO"
@@ -375,22 +335,7 @@ jobs:
             echo
             echo "## Downloads"
             echo
-            echo "| System | Cody Reverb | Cody Cut | Cody Kick |"
-            echo "|---|---|---|---|"
-            for system in "Windows 10 or newer, x86_64:windows-x86_64" "macOS, Intel and Apple silicon:macos-universal" "Linux, x86_64:linux-x86_64"; do
-              name=${system%%:*}
-              file=${system#*:}
-              echo "| $name | \`cody-reverb-$file.zip\` | \`cody-cut-$file.zip\` | \`cody-kick-$file.zip\` |"
-            done
-            echo
-            echo "Each archive holds one plugin as VST3 and CLAP, e.g. \`CodyCut.vst3\` and \`CodyCut.clap\`, with the README, the changelog and the license. See [Installing]($url#installing) in the README for where they go."
-            echo
-            echo "To check a download, compare its checksum, and verify with the [GitHub CLI](https://cli.github.com) that this repository's workflow built it:"
-            echo
-            echo '```sh'
-            echo "sha256sum --check --ignore-missing SHA256SUMS"
-            echo "gh attestation verify cody-reverb-windows-x86_64.zip --repo $GH_REPO"
-            echo '```'
+            cat downloads.md
           } > notes.md
 
           # A version with a suffix, e.g. -rc.1, is a pre-release.
