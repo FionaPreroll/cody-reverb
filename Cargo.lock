@@ -398,6 +398,7 @@ dependencies = [
  "cody-glue",
  "cody-gui",
  "cody-kick-core",
+ "crossbeam-queue",
  "nih_plug",
  "nih_plug_egui",
 ]
@@ -408,6 +409,7 @@ version = "0.1.0"
 dependencies = [
  "cody-dsp",
  "cody-model",
+ "hound",
  "serde",
  "serde_json",
 ]

@@ -17,6 +17,7 @@ cody-dsp.workspace = true
 cody-glue.workspace = true
 cody-gui.workspace = true
 cody-kick-core.workspace = true
+crossbeam-queue.workspace = true
 nih_plug.workspace = true
 nih_plug_egui.workspace = true
 

@@ -59,3 +59,10 @@ path = "fuzz_targets/kick_saved_locks.rs"
 test = false
 doc = false
 bench = false
+
+[[bin]]
+name = "kick_sample_file"
+path = "fuzz_targets/kick_sample_file.rs"
+test = false
+doc = false
+bench = false

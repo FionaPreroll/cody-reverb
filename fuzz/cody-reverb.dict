@@ -153,3 +153,11 @@
 "\"rb_pitch\""
 "\"rb_bend\""
 "\"rb_duck\""
+
+# The chunks of a WAV file, for the samples of Cody Kick's punch.
+"RIFF"
+"WAVE"
+"fmt "
+"data"
+"LIST"
+"\xfe\xff"

@@ -55,7 +55,7 @@ All of them run in release mode, which also shows the load: `time cargo xtask re
 
 ## Fuzzing
 
-Every parser of input from outside, so far the preset files and the locks in a plugin's saved state, has a fuzz target in `fuzz/`, a workspace of its own, run with cargo-fuzz and libFuzzer; [fuzz/README.md](../fuzz/README.md) describes the targets, how to run them and what to do when one fails. They need nightly Rust and cargo-fuzz:
+Every parser of input from outside, so far the preset files, the locks in a plugin's saved state and the WAV files of Cody Kick's punch, has a fuzz target in `fuzz/`, a workspace of its own, run with cargo-fuzz and libFuzzer; [fuzz/README.md](../fuzz/README.md) describes the targets, how to run them and what to do when one fails. They need nightly Rust and cargo-fuzz:
 
 ```sh
 rustup toolchain install nightly
@@ -79,7 +79,8 @@ make fuzz
 - **serde and serde_json** read and write the presets and the locks, as in AudioRef. **rfd** shows the system's dialog for preset files, through the desktop portal on Linux, so the plugin links no GTK; **dispatch2** queues it on macOS's main thread, as in AudioRef.
 - **ttf-parser:** egui reads its fonts with ttf-parser, which is unmaintained (RUSTSEC-2026-0192). It reads only the fonts built into the plugin, never one from outside; `deny.toml` ignores the advisory until egui moves to skrifa. egui's fonts come under the Ubuntu Font Licence and the SIL Open Font License, which `deny.toml` allows for them only.
 - **vst3-sys and Rust 1.99:** the macros of vst3-sys end expressions with a semicolon, which Rust 1.99 warns of (`semicolon_in_expressions_from_non_local_macros`) and a later Rust will refuse. The plugin crates allow the warning; it needs a fix in vst3-sys before Rust turns it into an error.
-- **xtask only:** [hound](https://crates.io/crates/hound) writes the rendered WAV files and [anyhow](https://crates.io/crates/anyhow) carries the errors of the tasks, as in nih-plug's xtask. Neither is part of the plugin.
+- **hound** decodes the WAV files of Cody Kick's punch from their bytes, in `cody-kick-core`, in pure Rust; the plugin reads the file, the core does no I/O. In `xtask`, it writes the rendered WAV files, and [anyhow](https://crates.io/crates/anyhow) carries the errors of the tasks, as in nih-plug's xtask; anyhow isn't part of the plugins.
+- **crossbeam-queue:** Cody Kick hands its samples to the audio thread and back through crossbeam's `ArrayQueue`, a bounded queue without locks whose push and pop don't allocate. nih-plug depends on it already, so it adds no crate.
 - **Pure Rust:** the plugin links no C or C++ libraries. Tools only for development may, e.g. libFuzzer for the fuzz targets.
 
 [cargo-deny](https://github.com/EmbarkStudios/cargo-deny) checks the dependencies for known vulnerabilities, unmaintained crates, licenses that don't go with the GPL, and sources other than crates.io and the fork with the git repositories it pins, as configured in `deny.toml`:

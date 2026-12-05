@@ -139,12 +139,26 @@ pub fn section(
     heading: &str,
     rows: &[usize],
 ) {
+    section_with(ui, setter, host, heading, rows, |_| {});
+}
+
+/// A card with a heading, a grid of the parameters at indices of the plugin's model, and what a
+/// plugin draws below it, e.g. a file it loads.
+pub fn section_with(
+    ui: &mut egui::Ui,
+    setter: &ParamSetter,
+    host: &dyn Host,
+    heading: &str,
+    rows: &[usize],
+    below: impl FnOnce(&mut egui::Ui),
+) {
     theme::card(ui, |ui| {
         ui.vertical(|ui| {
             ui.set_min_width(SECTION_WIDTH);
             ui.strong(heading);
             ui.add_space(4.0);
             grid(ui, setter, host, heading, rows);
+            below(ui);
         });
     });
 }
