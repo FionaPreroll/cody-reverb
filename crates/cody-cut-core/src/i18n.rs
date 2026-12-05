@@ -53,6 +53,12 @@ pub enum Param {
     Seed,
     /// The crossfade at the edges of the cuts.
     Fade,
+    /// Whether cuts begin on the transients of what they play, e.g. the hit of a drum.
+    Snap,
+    /// How far a cut's beginning moves, at most, to a transient.
+    SnapRange,
+    /// How readily transients are found: higher finds softer ones.
+    Sensitivity,
     /// The chance that a cut plays backwards.
     Reverse,
     /// The chance that a cut plays higher or lower.
@@ -77,7 +83,7 @@ pub enum Param {
 
 impl Param {
     /// All parameters, in the order the plugin lists them.
-    pub const ALL: [Self; 26] = [
+    pub const ALL: [Self; 29] = [
         Self::Output,
         Self::Bypass,
         Self::Mix,
@@ -94,6 +100,9 @@ impl Param {
         Self::Accel,
         Self::Seed,
         Self::Fade,
+        Self::Snap,
+        Self::SnapRange,
+        Self::Sensitivity,
         Self::Reverse,
         Self::Pitch,
         Self::PitchRange,
@@ -133,6 +142,9 @@ impl Param {
             Self::Accel => "Acceleration",
             Self::Seed => "Seed",
             Self::Fade => "Fade",
+            Self::Snap => "Snap to transients",
+            Self::SnapRange => "Snap range",
+            Self::Sensitivity => "Sensitivity",
             Self::Reverse => "Reverse",
             Self::Pitch => "Pitch",
             Self::PitchRange => "Pitch range",
@@ -164,6 +176,9 @@ impl Param {
             Self::Accel => "Beschleunigung",
             Self::Seed => "Seed",
             Self::Fade => "Überblendung",
+            Self::Snap => "An Transienten einrasten",
+            Self::SnapRange => "Einrastbereich",
+            Self::Sensitivity => "Empfindlichkeit",
             Self::Reverse => "Rückwärts",
             Self::Pitch => "Tonhöhe",
             Self::PitchRange => "Tonhöhen-Bereich",

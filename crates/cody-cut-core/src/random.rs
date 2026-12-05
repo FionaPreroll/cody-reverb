@@ -69,15 +69,17 @@ impl Locks {
 pub fn range(param: Param) -> Option<(f32, f32)> {
     use Param::{
         Accel, Bypass, Crush, CrushBits, CrushRate, Cutting, Density, Fade, Filter, Gate, Mix,
-        Output, Pitch, Reverse, RollChance, TapeStop,
+        Output, Pitch, Reverse, RollChance, Sensitivity, Snap, SnapRange, TapeStop,
     };
     let spec = param.spec();
     Some(match param {
-        Output | Bypass | Mix | Cutting => return None,
+        Output | Bypass | Mix | Cutting | Snap => return None,
         Density => (0.3, 1.0),
         RollChance => (0.0, 0.8),
         Accel => (0.6, 0.9),
         Fade => (1.0, 6.0),
+        SnapRange => (5.0, 30.0),
+        Sensitivity => (0.3, 0.7),
         Reverse | Pitch | Gate | Filter => (0.0, 0.4),
         TapeStop => (0.0, 0.2),
         Crush => (0.0, 0.3),
