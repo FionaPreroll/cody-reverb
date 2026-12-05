@@ -16,13 +16,13 @@ All three are meant to sound the same at every sample rate from 44.1 to 192 kHz,
 
 The plugins run in any DAW that loads VST3 or CLAP plugins.
 
-Each plugin has a pre-release of its own, which always has the latest build of `main`: [Cody Reverb](https://github.com/FionaPreroll/cody-sound-suite/releases/tag/cody-reverb-snapshot), [Cody Cut](https://github.com/FionaPreroll/cody-sound-suite/releases/tag/cody-cut-snapshot) and [Cody Kick](https://github.com/FionaPreroll/cody-sound-suite/releases/tag/cody-kick-snapshot). Download the archive of the plugin for your system there, or from a [release](https://github.com/FionaPreroll/cody-sound-suite/releases) of the suite once there is one, which holds the archives of all three. Each archive holds one plugin as VST3 and CLAP, `<plugin>` being `cody-reverb`, `cody-cut` or `cody-kick`: `cody-cut-windows-x86_64.zip`, for example, holds `CodyCut.vst3` and `CodyCut.clap`.
+Download the archives for your system from the pre-release [`snapshot`](https://github.com/FionaPreroll/cody-sound-suite/releases/tag/snapshot), which always has the latest build of `main`, or from a [release](https://github.com/FionaPreroll/cody-sound-suite/releases) once there is one. Take `cody-sound-suite-<system>.zip` for all three plugins at once, or the archive of a single plugin, `<plugin>` being `cody-reverb`, `cody-cut` or `cody-kick`: `cody-cut-windows-x86_64.zip`, for example, holds only `CodyCut.vst3` and `CodyCut.clap`.
 
-| System | Archive | Copy the `.vst3` bundle to | Copy the `.clap` bundle to |
+| System | Archive | Copy the `.vst3` bundles to | Copy the `.clap` bundles to |
 |---|---|---|---|
-| Windows 10 or newer (x86_64) | `<plugin>-windows-x86_64.zip` | `C:\Program Files\Common Files\VST3` | `C:\Program Files\Common Files\CLAP` |
-| macOS (Intel and Apple silicon) | `<plugin>-macos-universal.zip` | `~/Library/Audio/Plug-Ins/VST3` | `~/Library/Audio/Plug-Ins/CLAP` |
-| Linux (x86_64) | `<plugin>-linux-x86_64.zip` | `~/.vst3` | `~/.clap` |
+| Windows 10 or newer (x86_64) | `cody-sound-suite-windows-x86_64.zip` or `<plugin>-windows-x86_64.zip` | `C:\Program Files\Common Files\VST3` | `C:\Program Files\Common Files\CLAP` |
+| macOS (Intel and Apple silicon) | `cody-sound-suite-macos-universal.zip` or `<plugin>-macos-universal.zip` | `~/Library/Audio/Plug-Ins/VST3` | `~/Library/Audio/Plug-Ins/CLAP` |
+| Linux (x86_64) | `cody-sound-suite-linux-x86_64.zip` or `<plugin>-linux-x86_64.zip` | `~/.vst3` | `~/.clap` |
 
 Then let your DAW rescan its plugins.
 
