@@ -102,7 +102,7 @@ Dependabot doesn't move nice-plug, which is pinned to a git commit. To take in n
 | `zizmor.yml` | pull requests, `main`, weekly | the workflows, with zizmor: e.g. template injection, permissions, known vulnerable actions |
 | `fuzz.yml` | pull requests, weekly | each fuzz target, for 30 seconds on pull requests and 15 minutes once a week; the input of a failure is an artifact |
 | `screenshots.yml` | pull requests, `main` | the window opens, drawn on Xvfb, in English and German; the pictures are an artifact of the run, see [Screenshots](#screenshots) |
-| `release.yml` | pull requests, `main`, version tags | the tests and the VST3 and CLAP bundles on Windows, macOS (universal, signed ad hoc) and Linux, the CLAP bundles checked with clap-validator, the VST3 bundles with pluginval at strictness 10; publishes them for `main` as the pre-release `snapshot` and for version tags as releases, see [Changelog and versions](#changelog-and-versions) |
+| `release.yml` | pull requests, `main`, version tags | the tests and the VST3 and CLAP bundles on Windows, macOS (universal, signed ad hoc) and Linux, the CLAP bundles checked with clap-validator, the VST3 bundles with pluginval at strictness 10, packed in one archive per plugin and system, e.g. `cody-cut-windows-x86_64.zip`; publishes them, see [Snapshots and releases](#snapshots-and-releases) |
 
 clap-validator and pluginval are pinned in `release.yml` (pluginval's archives by their SHA-256), as Dependabot doesn't update them. clap-validator runs all its tests.
 Dependabot proposes updates of the crates and the GitHub Actions once a week, each kind in one pull request, and only for versions at least a week old.
@@ -112,7 +112,16 @@ Settings of the repository that the workflows rely on, made once by an admin:
 
 - **Rulesets** (Settings → Rules → Rulesets): a ruleset for `main` that requires a pull request and the checks above.
 - **Codecov:** the [Codecov app](https://github.com/apps/codecov) installed for the repository, and the repository activated on codecov.io; until then, only the upload fails, not the check.
-- **Release immutability** (Settings → General → Releases) must stay off: the pre-release `snapshot` takes the files of each new commit on `main`.
+- **Release immutability** (Settings → General → Releases) must stay off: the plugins' snapshots take the files of each new commit on `main`.
+
+## Snapshots and releases
+
+`release.yml` publishes the archives it builds on GitHub's releases page:
+
+- **Snapshots, one per plugin:** for each commit on `main`, each plugin's three archives replace the files of its own pre-release, [`cody-reverb-snapshot`](https://github.com/FionaPreroll/cody-sound-suite/releases/tag/cody-reverb-snapshot), [`cody-cut-snapshot`](https://github.com/FionaPreroll/cody-sound-suite/releases/tag/cody-cut-snapshot) and [`cody-kick-snapshot`](https://github.com/FionaPreroll/cody-sound-suite/releases/tag/cody-kick-snapshot), whose tag moves to that commit. All three follow every commit, as the plugins share most of their code. A re-run of an older commit's run publishes nothing once `main` has moved on.
+- **Releases of the suite:** a version tag, e.g. `v0.1.0`, publishes the archives of all three plugins as one release, "Cody Sound Suite 0.1.0", see [Changelog and versions](#changelog-and-versions). The plugins share one version and one changelog.
+
+Each release has the archives' checksums in `SHA256SUMS` and an attestation of their build provenance, which `gh attestation verify` checks. A new plugin gets its archives and its snapshot by an entry in `PLUGINS` and in the matrix of the job `snapshot` in `release.yml`.
 
 ## Branches and pull requests
 
@@ -132,4 +141,4 @@ To release a version, e.g. 0.1.0:
 1. On a branch `feature/release_0_1_0`, run `make version VERSION=0.1.0`. It sets the version in `Cargo.toml` and `Cargo.lock`, and turns `## [Unreleased]` into `## [0.1.0] - <today>` with a new, empty `## [Unreleased]` above.
 2. Describe the version in a sentence at the start of its section, and merge the pull request.
 3. Tag the merge commit on `main` and push the tag: `git tag v0.1.0 && git push origin v0.1.0`.
-4. `release.yml` checks that the tag matches the version and is on `main`, builds the bundles, and publishes the release with the version's section of the changelog as notes. A version with a suffix, e.g. `1.0.0-rc.1`, becomes a pre-release.
+4. `release.yml` checks that the tag matches the version and is on `main`, builds the bundles, and publishes the release of the suite with the archives of all plugins and the version's section of the changelog as notes. A version with a suffix, e.g. `1.0.0-rc.1`, becomes a pre-release.

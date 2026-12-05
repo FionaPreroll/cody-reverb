@@ -16,17 +16,17 @@ All three are meant to sound the same at every sample rate from 44.1 to 192 kHz,
 
 The plugins run in any DAW that loads VST3 or CLAP plugins.
 
-Download the archive for your system from the pre-release [`snapshot`](https://github.com/FionaPreroll/cody-sound-suite/releases/tag/snapshot), which always has the latest build of `main`, or from a [release](https://github.com/FionaPreroll/cody-sound-suite/releases) once there is one:
+Each plugin has a pre-release of its own, which always has the latest build of `main`: [Cody Reverb](https://github.com/FionaPreroll/cody-sound-suite/releases/tag/cody-reverb-snapshot), [Cody Cut](https://github.com/FionaPreroll/cody-sound-suite/releases/tag/cody-cut-snapshot) and [Cody Kick](https://github.com/FionaPreroll/cody-sound-suite/releases/tag/cody-kick-snapshot). Download the archive of the plugin for your system there, or from a [release](https://github.com/FionaPreroll/cody-sound-suite/releases) of the suite once there is one, which holds the archives of all three. Each archive holds one plugin as VST3 and CLAP, `<plugin>` being `cody-reverb`, `cody-cut` or `cody-kick`: `cody-cut-windows-x86_64.zip`, for example, holds `CodyCut.vst3` and `CodyCut.clap`.
 
-| System | Archive | Copy `CodyReverb.vst3`, `CodyCut.vst3` and `CodyKick.vst3` to | Copy `CodyReverb.clap`, `CodyCut.clap` and `CodyKick.clap` to |
+| System | Archive | Copy the `.vst3` bundle to | Copy the `.clap` bundle to |
 |---|---|---|---|
-| Windows 10 or newer (x86_64) | `cody-reverb-windows-x86_64.zip` | `C:\Program Files\Common Files\VST3` | `C:\Program Files\Common Files\CLAP` |
-| macOS (Intel and Apple silicon) | `cody-reverb-macos-universal.zip` | `~/Library/Audio/Plug-Ins/VST3` | `~/Library/Audio/Plug-Ins/CLAP` |
-| Linux (x86_64) | `cody-reverb-linux-x86_64.zip` | `~/.vst3` | `~/.clap` |
+| Windows 10 or newer (x86_64) | `<plugin>-windows-x86_64.zip` | `C:\Program Files\Common Files\VST3` | `C:\Program Files\Common Files\CLAP` |
+| macOS (Intel and Apple silicon) | `<plugin>-macos-universal.zip` | `~/Library/Audio/Plug-Ins/VST3` | `~/Library/Audio/Plug-Ins/CLAP` |
+| Linux (x86_64) | `<plugin>-linux-x86_64.zip` | `~/.vst3` | `~/.clap` |
 
 Then let your DAW rescan its plugins.
 
-On macOS, the bundles are signed ad hoc but not notarized, so macOS may refuse to load them. Allow them once with:
+On macOS, the bundles are signed ad hoc but not notarized, so macOS may refuse to load them. Allow each plugin you copied once with its line:
 
 ```sh
 xattr -dr com.apple.quarantine ~/Library/Audio/Plug-Ins/VST3/CodyReverb.vst3 ~/Library/Audio/Plug-Ins/CLAP/CodyReverb.clap
