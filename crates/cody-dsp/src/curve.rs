@@ -188,15 +188,15 @@ impl Curve {
             })?;
         let tail = self.points.get_mut(index..=self.count)?;
         tail.rotate_right(1);
-        // The tail holds at least the spare place and the point found.
-        if let [new, old, ..] = tail {
-            *new = Point {
-                seconds: after,
-                value,
-                bend: old.bend,
-            };
-            old.seconds = (old.seconds - after).max(0.0);
-        }
+        // The tail holds the spare place, now first, and the point found after it.
+        let (new, rest) = tail.split_first_mut()?;
+        let old = rest.first_mut()?;
+        *new = Point {
+            seconds: after,
+            value,
+            bend: old.bend,
+        };
+        old.seconds = (old.seconds - after).max(0.0);
         self.count += 1;
         Some(index)
     }
@@ -210,13 +210,15 @@ impl Curve {
         if let Some(next) = self.points_mut().get_mut(index + 1) {
             next.seconds += removed.seconds.max(0.0);
         }
-        if let Some(tail) = self.points.get_mut(index..self.count) {
-            tail.rotate_left(1);
-        }
+        self.points
+            .get_mut(index..self.count)
+            .unwrap_or_default()
+            .rotate_left(1);
         self.count -= 1;
-        if let Some(spare) = self.points.get_mut(self.count) {
-            *spare = NO_POINT;
-        }
+        self.points
+            .get_mut(self.count..)
+            .unwrap_or_default()
+            .fill(NO_POINT);
         true
     }
 }
@@ -300,9 +302,7 @@ mod tests {
         assert_eq!(empty.points(), []);
         assert!(empty.value_at(1.0).abs() < 1e-6);
         let mut changed = curve;
-        if let Some(first) = changed.points_mut().first_mut() {
-            first.value = 6.0;
-        }
+        changed.points_mut()[0].value = 6.0;
         assert!((changed.value_at(0.01) - 6.0).abs() < 1e-6);
     }
 
