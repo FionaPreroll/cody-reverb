@@ -1,0 +1,26 @@
+[package]
+name = "cody-gui"
+description = "The parts of the window that the plugins of the Cody suite share: its look, the presets with the dialog for their files, the rows of parameters with their locks, the curves of EQs, an editor of curves and the about window."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+# Of the workspace only the shared crates, never a plugin's core: each plugin hands its parameters
+# over through the trait Host of cody-glue, see src/lib.rs. make lint checks it.
+[dependencies]
+cody-dsp.workspace = true
+cody-glue.workspace = true
+cody-model.workspace = true
+nice-plug.workspace = true
+nice-plug-egui.workspace = true
+egui.workspace = true
+rfd.workspace = true
+
+# Queues the file dialog on the main thread, outside the frame, see src/browse.rs.
+[target.'cfg(target_os = "macos")'.dependencies]
+dispatch2.workspace = true
+
+[lints]
+workspace = true

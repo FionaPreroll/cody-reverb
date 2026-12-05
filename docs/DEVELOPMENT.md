@@ -1,6 +1,6 @@
 # Development
 
-How to build, test and release Cody Reverb, its dependencies, and the conventions of the project. [ARCHITECTURE.md](ARCHITECTURE.md) describes the code. The project follows [AudioRef](https://github.com/FionaPreroll/audioref) in its structure, tools and rules.
+How to build, test and release Cody Reverb, Cody Cut and Cody Kick, their dependencies, and the conventions of the project. [ARCHITECTURE.md](ARCHITECTURE.md) describes the code. The project follows [AudioRef](https://github.com/FionaPreroll/audioref) in its structure, tools and rules.
 
 ## Getting started
 
@@ -19,7 +19,7 @@ Before pushing, run everything a change must pass:
 make check
 ```
 
-It checks the formatting (`cargo fmt`), runs Clippy and builds the docs with all warnings as errors, checks that `cody-reverb-core` depends on no crate with plugin APIs, GUI or I/O, runs the tests with the coverage check, checks the dependencies, and audits the workflows if zizmor is installed.
+It checks the formatting (`cargo fmt`), runs Clippy and builds the docs with all warnings as errors, checks that `cody-dsp`, `cody-model` and the plugins' cores (`cody-reverb-core`, `cody-cut-core`, `cody-kick-core`) depend on no crate with plugin APIs, GUI or I/O, and of the workspace's crates only on the shared ones, as `cody-glue` and `cody-gui` too, runs the tests with the coverage check, checks the dependencies, and audits the workflows if zizmor is installed.
 
 ## Building
 
@@ -27,14 +27,14 @@ It checks the formatting (`cargo fmt`), runs Clippy and builds the docs with all
 make bundle
 ```
 
-builds the plugin in release mode and writes `CodyReverb.vst3` and `CodyReverb.clap` to `target/bundled`, through nih-plug's bundler (`cargo xtask bundle cody-reverb --release`). In the hosts, the plugin is called "Cody Reverb". On macOS, `cargo xtask bundle-universal cody-reverb --release` writes one bundle for Intel and Apple silicon, as CI does; it needs `rustup target add x86_64-apple-darwin aarch64-apple-darwin`. Copy the bundles where your DAW looks for plugins, see Installing in the README.
+builds the plugins in release mode and writes `CodyReverb.vst3`, `CodyReverb.clap`, `CodyCut.vst3`, `CodyCut.clap`, `CodyKick.vst3` and `CodyKick.clap` to `target/bundled`, through nice-plug's bundler (`cargo xtask bundle -p cody-reverb -p cody-cut -p cody-kick --release`; `PLUGINS` in the `Makefile` lists them). In the hosts, they are called "Cody Reverb", "Cody Cut" and "Cody Kick". On macOS, `cargo xtask bundle-universal -p cody-reverb -p cody-cut -p cody-kick --release` writes one bundle each for Intel and Apple silicon, as CI does; it needs `rustup target add x86_64-apple-darwin aarch64-apple-darwin`. Copy the bundles where your DAW looks for plugins, see Installing in the README.
 
 ## Tests and coverage
 
 `make coverage` runs the tests with [cargo-llvm-cov](https://github.com/taiki-e/cargo-llvm-cov) and fails if they cover less than 100 % of the lines or of the functions (`COVERAGE_MIN` in the `Makefile`).
 It prints a summary per file, writes an HTML report with the covered lines to `target/llvm-cov/html` and an LCOV report to `target/llvm-cov/lcov.info`.
 
-- Coverage leaves out `crates/cody-reverb` and `xtask` (`COVERAGE_EXCLUDE` in the `Makefile`): a test can't build nih-plug's `Buffer` or `Transport` without `unsafe`, so it can't call `process`, and `xtask` hands over to nih-plug's bundler. The plugin crate stays a thin translation; clap-validator and pluginval check it in CI. Everything that can be tested without a host goes into `cody-reverb-core`.
+- Coverage leaves out the plugin crates, `crates/cody-reverb`, `crates/cody-cut` and `crates/cody-kick`, and `crates/cody-gui` and `xtask` (`COVERAGE_EXCLUDE` in the `Makefile`): a test can't build nice-plug's `Buffer` or `Transport` without `unsafe`, so it can't call `process`, nor its `ParamSetter` without a host, which the window needs; `xtask` hands over to nice-plug's bundler. The plugin crates stay a thin translation and `cody-gui` only draws; clap-validator and pluginval check the plugin in CI, the screenshots its window. Everything that can be tested without a host goes into the plugin's core, e.g. `cody-reverb-core`, or into `cody-dsp`, `cody-model` or `cody-glue` if other plugins can use it. `cody-glue` is covered too: its tests run its macro on a small plugin of their own.
 - The coverage of a generic function is that of its best instantiation, not of all of them together. Functions that the tests need to call with other types, e.g. readers that fail, take trait objects (`&mut dyn Read`) instead.
 - The signal processing is defined in seconds and Hz, not in samples, and its tests run at several sample rates, e.g. 44.1, 48, 96 and 192 kHz, so a dependence on the rate shows.
 
@@ -47,7 +47,7 @@ cargo xtask render target/ir.wav --rate 48000 --seconds 6 rev_time=4 rev_size=0.
 cargo xtask measure rev_bass=1 rev_damping=0
 ```
 
-`render` writes a stereo WAV file of 32-bit floats. `measure` prints the reverberation time of each octave band from 125 Hz to 16 kHz and the level, at 44.1, 48, 96 and 192 kHz, by Schroeder's backward integration, as the tests in `crates/cody-reverb-core/tests/decay.rs` do. `tests/clicks.rs` checks that no parameter clicks when it jumps from one end of its range to the other.
+`render` writes a stereo WAV file of 32-bit floats. `measure` prints the reverberation time of each octave band from 125 Hz to 16 kHz and the level, at 44.1, 48, 96 and 192 kHz, by Schroeder's backward integration, with `cody_dsp::analysis`, as the tests in `crates/cody-reverb-core/tests/decay.rs` do. `tests/clicks.rs` checks that no parameter clicks when it jumps from one end of its range to the other.
 
 `cargo xtask bench` processes noise through the whole engine, at the defaults and with every effect and EQ on, and prints the share of one core it takes at the four rates.
 
@@ -55,7 +55,7 @@ All of them run in release mode, which also shows the load: `time cargo xtask re
 
 ## Fuzzing
 
-Every parser of input from outside, so far the preset files and the locks in the plugin's saved state, has a fuzz target in `fuzz/`, a workspace of its own, run with cargo-fuzz and libFuzzer; [fuzz/README.md](../fuzz/README.md) describes the targets, how to run them and what to do when one fails. They need nightly Rust and cargo-fuzz:
+Every parser of input from outside, so far the preset files, the locks in a plugin's saved state and the WAV files of Cody Kick's punch, has a fuzz target in `fuzz/`, a workspace of its own, run with cargo-fuzz and libFuzzer; [fuzz/README.md](../fuzz/README.md) describes the targets, how to run them and what to do when one fails. They need nightly Rust and cargo-fuzz:
 
 ```sh
 rustup toolchain install nightly
@@ -67,37 +67,36 @@ make fuzz
 
 ## Screenshots
 
-`make screenshots` takes pictures of the window, in English and German, without a DAW and without a graphics card, as CI does in `screenshots.yml`, and writes them to `target/screenshots`: `en-main.png`, `de-main.png`, and those of the details, the EQ and the about window. It needs Linux and the tools from `utils/install-linux-deps.sh --screenshots`.
+`make screenshots` takes pictures of the plugins' windows, in English and German, without a DAW and without a graphics card, as CI does in `screenshots.yml`, and writes them to `target/screenshots`: `en-main.png`, `de-main.png`, and those of Cody Reverb's details, EQ and about window, `en-cut-cuts.png`, `en-cut-effects.png` and `en-cut-about.png` of Cody Cut, and `en-kick-kick.png`, `en-kick-curve.png`, `en-kick-distortion.png` and `en-kick-about.png` of Cody Kick, with their German ones. It needs Linux and the tools from `utils/install-linux-deps.sh --screenshots`.
 
-`utils/screenshots.sh` builds `screenshots/`, the plugin as a standalone program with nih-plug's host for standalone plugins, runs it on Xvfb, drawn by Mesa's software OpenGL, clicks through the tabs with xdotool and takes the pictures with ImageMagick. nih-plug's window asks for a framebuffer with sRGB, which Mesa doesn't offer under Xvfb, so the script builds with a copy of nih-plug at the pinned commit that asks for one without; egui turns the conversion off anyway. Where it clicks follows the header in `crates/cody-reverb/src/editor.rs`: move the points in the script when the header changes.
+`utils/screenshots.sh` builds `screenshots/`, each plugin as a standalone program with nice-plug's host for standalone plugins, runs it on Xvfb, drawn by Mesa's software OpenGL, finds the window by the plugin's name, clicks through the tabs with xdotool and takes the pictures with ImageMagick. The window asks OpenGL for a framebuffer without sRGB, which Mesa offers under Xvfb too; egui turns the conversion off anyway (`crates/cody-gui/src/app.rs`). Where it clicks follows the header in `crates/cody-gui/src/window.rs` and the names of the tabs: move the points in the script when they change.
 
 ## Dependencies
 
-- **nih-plug from AudioRef's fork:** nih-plug isn't on crates.io, and its upstream is in maintenance mode, so Cody Reverb uses AudioRef's fork, [FionaPreroll/nih-plug](https://github.com/FionaPreroll/nih-plug), branch `main`, pinned in `Cargo.toml` to the same commit as AudioRef. The fork has these fixes over upstream: the CLAP state's length prefix isn't trusted, the host is asked to rescan the parameters after it loaded state, VST3 hands the plugin the process mode the host just set, and egui hands the host the keys it doesn't use. `deny.toml` allows exactly the fork and the git repositories it pins itself: clap-sys, vst3-sys and reflink, and baseview and egui-baseview for the window.
-- **GPLv3:** nih-plug is ISC, its VST3 bindings (vst3-sys) are GPLv3, so Cody Reverb is GPL-3.0-only.
-- **atty:** nih-plug's logger, nih_log, depends on atty, which is unmaintained (RUSTSEC-2024-0375). It only asks whether stderr is a terminal; `deny.toml` ignores the advisory until nih-plug drops it.
+- **nice-plug from the suite's fork:** nih-plug's upstream is in maintenance mode; its community carries it on as [nice-plug](https://codeberg.org/RustAudio/nice-plug), which is on crates.io. Cody Reverb uses the suite's fork of it, [FionaPreroll/nih-plug](https://github.com/FionaPreroll/nih-plug), branch `main`, pinned in `Cargo.toml`: nice-plug with two fixes on top, until a release of nice-plug has them. VST3 hands the plugin the process mode the host just set, not the one before, and the standalone wrapper holds itself weakly in the `AsyncExecutor`, as the CLAP and VST3 wrappers already do. nice-plug already has the other fixes of the fork's earlier state, which was based on nih-plug. The fork's branch `nih-plug` keeps that earlier state, as older versions of the suite and of AudioRef pin commits of it. [AudioRef](https://github.com/FionaPreroll/audioref) has moved to the fork's `main` as well. It also turns on nice-plug's feature `unsafe_flush_denormals`, which flushes denormals to zero while the plugin processes, as nih-plug always did, so its output stayed the same bit for bit; the suite doesn't turn it on. `deny.toml` allows exactly the fork as a source from git: nice-plug takes its bindings and baseview and egui-baseview for the window from crates.io.
+- **GPLv3:** nice-plug is ISC, its VST3 bindings ([vst3](https://github.com/coupler-rs/vst3-rs)) are MIT or Apache-2.0, as Steinberg's VST3 SDK has been MIT since version 3.8. No dependency requires the GPL anymore; Cody Reverb stays GPL-3.0-only, as AudioRef.
 - **serde and serde_json** read and write the presets and the locks, as in AudioRef. **rfd** shows the system's dialog for preset files, through the desktop portal on Linux, so the plugin links no GTK; **dispatch2** queues it on macOS's main thread, as in AudioRef.
-- **ttf-parser:** egui reads its fonts with ttf-parser, which is unmaintained (RUSTSEC-2026-0192). It reads only the fonts built into the plugin, never one from outside; `deny.toml` ignores the advisory until egui moves to skrifa. egui's fonts come under the Ubuntu Font Licence and the SIL Open Font License, which `deny.toml` allows for them only.
-- **vst3-sys and Rust 1.99:** the macros of vst3-sys end expressions with a semicolon, which Rust 1.99 warns of (`semicolon_in_expressions_from_non_local_macros`) and a later Rust will refuse. `crates/cody-reverb` allows the warning; it needs a fix in vst3-sys before Rust turns it into an error.
-- **xtask only:** [hound](https://crates.io/crates/hound) writes the rendered WAV files and [anyhow](https://crates.io/crates/anyhow) carries the errors of the tasks, as in nih-plug's xtask. Neither is part of the plugin.
+- **egui** comes in the version nice-plug-egui uses, which doesn't re-export it, with its fonts (`default_fonts`), which neither turns on by default. They come under the Ubuntu Font Licence and the SIL Open Font License, which `deny.toml` allows for them only.
+- **hound** decodes the WAV files of Cody Kick's punch from their bytes, in `cody-kick-core`, in pure Rust; the plugin reads the file, the core does no I/O. In `xtask`, it writes the rendered WAV files, and [anyhow](https://crates.io/crates/anyhow) carries the errors of the tasks, as in nice-plug's xtask; anyhow isn't part of the plugins.
+- **crossbeam-queue:** Cody Kick hands its samples to the audio thread and back through crossbeam's `ArrayQueue`, a bounded queue without locks whose push and pop don't allocate. nice-plug depends on it already, so it adds no crate.
 - **Pure Rust:** the plugin links no C or C++ libraries. Tools only for development may, e.g. libFuzzer for the fuzz targets.
 
-[cargo-deny](https://github.com/EmbarkStudios/cargo-deny) checks the dependencies for known vulnerabilities, unmaintained crates, licenses that don't go with the GPL, and sources other than crates.io and the fork with the git repositories it pins, as configured in `deny.toml`:
+[cargo-deny](https://github.com/EmbarkStudios/cargo-deny) checks the dependencies for known vulnerabilities, unmaintained crates, licenses that don't go with the GPL, and sources other than crates.io and the fork, as configured in `deny.toml`:
 
 ```sh
 make deny
 ```
 
-Dependabot doesn't move nih-plug, which is pinned to a git commit. To take in new commits of the fork, set the two `rev`s in `Cargo.toml` to the commit AudioRef uses, run `cargo update -p nih_plug`, and let CI check the bundles with clap-validator and pluginval.
+Dependabot doesn't move nice-plug, which is pinned to a git commit. To take in new commits of the fork, set the `rev`s in `Cargo.toml` and `screenshots/Cargo.toml` to the new commit, run `cargo update -p nice-plug`, and let CI check the bundles with clap-validator and pluginval and the window with the screenshots. Once a release of nice-plug has the fork's fixes, the plugins can take it from crates.io instead.
 
 ## CI
 
 | Workflow | Runs on | Checks |
 |---|---|---|
-| `lint.yml` | pull requests, `main` | rustfmt, Clippy, rustdoc and the dependencies of the core, with a pinned Rust version, so new lints don't break unrelated changes |
+| `lint.yml` | pull requests, `main` | rustfmt, Clippy, rustdoc and the dependencies of the shared crates and the core, with a pinned Rust version, so new lints don't break unrelated changes |
 | `rust-build.yml` | pull requests, `main` | the debug build |
 | `rust-test.yml` | pull requests, `main` | the tests |
-| `coverage.yml` | pull requests, `main` | 100 % of lines and functions of the core; the summary is on the run's page, the reports are an artifact and go to Codecov |
+| `coverage.yml` | pull requests, `main` | 100 % of lines and functions of the core and of the shared crates but `cody-gui`; the summary is on the run's page, the reports are an artifact and go to Codecov |
 | `deny.yml`, `audit.yml` | pull requests, `main`, weekly | the dependencies, with cargo-deny and cargo-audit |
 | `codeql.yml` | pull requests, `main`, weekly | CodeQL's analysis of the Rust code and of the workflows |
 | `zizmor.yml` | pull requests, `main`, weekly | the workflows, with zizmor: e.g. template injection, permissions, known vulnerable actions |
@@ -119,8 +118,9 @@ Settings of the repository that the workflows rely on, made once by an admin:
 
 - Every feature or fix gets its own branch off `origin/main`, named `feature/<name_in_snake_case>` or `fix/<name_in_snake_case>`, for example `feature/fdn_reverb` or `fix/bypass_click`, and one pull request against `main`. One feature or fix a branch keeps a pull request easy to review and to take back.
 - Nobody pushes to `main`: changes reach it by pull request only.
+- A larger rework that takes several pull requests, such as splitting the code into crates for more plugins, gathers on the branch `dev`: its pull requests go against `dev` instead of `main`, and `dev` reaches `main` in one pull request once it is done. CI runs on pull requests against `dev` as against `main`.
 - A pull request starts from `.github/pull_request_template.md`: what changes and why, how to hear or see it, where it was tried, and a checklist of the project's rules.
-- CI runs on every pull request (see above); it must pass before the pull request is merged.
+- CI runs on every pull request against `main` or `dev` (see above); it must pass before the pull request is merged.
 
 ## Changelog and versions
 

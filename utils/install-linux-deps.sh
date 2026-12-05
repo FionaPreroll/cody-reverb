@@ -4,7 +4,7 @@
 # the same libraries with their package manager. See Getting started in docs/DEVELOPMENT.md.
 #
 # With --screenshots, also what utils/screenshots.sh needs: the headers of ALSA and JACK for
-# nih-plug's standalone host, Xvfb with Mesa's software OpenGL, xdotool, ImageMagick and jq. See
+# nice-plug's standalone host, Xvfb with Mesa's software OpenGL, xdotool, ImageMagick and jq. See
 # Screenshots in docs/DEVELOPMENT.md.
 
 set -euo pipefail

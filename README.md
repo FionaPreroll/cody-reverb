@@ -4,6 +4,8 @@ Cody Reverb is an algorithmic stereo reverb as a VST3 and CLAP plugin for Window
 
 > **Early development.** So far Cody Reverb is the reverb, with its pre-delay, echoes and ducking, the four effects in an order of your choice and the two EQs, in a window of its own, with presets and a randomizer.
 
+The same archives hold two more plugins of the same suite: [Cody Cut](#cody-cut), a breakbeat cutter, and [Cody Kick](#cody-kick), a kick drum synthesizer.
+
 ## The window
 
 The window has three tabs: **Main** with the reverb's main controls, the effects' switches and mixes, their order and the levels; **Details** with every parameter of the reverb and the effects; and **EQ** with the curves of both EQs. Drag a slider, double-click it to reset it, or click its value and type one, e.g. `2.5 s` or `250 ms`. **About** names the version, the license, the libraries and the research.
@@ -14,7 +16,7 @@ Cody Reverb runs in any DAW that loads VST3 or CLAP plugins.
 
 Download the archive for your system from the pre-release [`snapshot`](https://github.com/FionaPreroll/cody-reverb/releases/tag/snapshot), which always has the latest build of `main`, or from a [release](https://github.com/FionaPreroll/cody-reverb/releases) once there is one:
 
-| System | Archive | Copy `CodyReverb.vst3` to | Copy `CodyReverb.clap` to |
+| System | Archive | Copy `CodyReverb.vst3`, `CodyCut.vst3` and `CodyKick.vst3` to | Copy `CodyReverb.clap`, `CodyCut.clap` and `CodyKick.clap` to |
 |---|---|---|---|
 | Windows 10 or newer (x86_64) | `cody-reverb-windows-x86_64.zip` | `C:\Program Files\Common Files\VST3` | `C:\Program Files\Common Files\CLAP` |
 | macOS (Intel and Apple silicon) | `cody-reverb-macos-universal.zip` | `~/Library/Audio/Plug-Ins/VST3` | `~/Library/Audio/Plug-Ins/CLAP` |
@@ -26,6 +28,8 @@ On macOS, the bundles are signed ad hoc but not notarized, so macOS may refuse t
 
 ```sh
 xattr -dr com.apple.quarantine ~/Library/Audio/Plug-Ins/VST3/CodyReverb.vst3 ~/Library/Audio/Plug-Ins/CLAP/CodyReverb.clap
+xattr -dr com.apple.quarantine ~/Library/Audio/Plug-Ins/VST3/CodyCut.vst3 ~/Library/Audio/Plug-Ins/CLAP/CodyCut.clap
+xattr -dr com.apple.quarantine ~/Library/Audio/Plug-Ins/VST3/CodyKick.vst3 ~/Library/Audio/Plug-Ins/CLAP/CodyKick.clap
 ```
 
 Then let your DAW rescan its plugins again.
@@ -66,12 +70,62 @@ The bar under the tabs holds the presets. Pick one of the twelve factory presets
 
 Every change is smoothed or faded, so turning or automating a parameter doesn't click; a new effect order briefly fades to the signal without the reverb and the effects, for 20 ms. The plugin sounds the same at every sample rate from 44.1 to 192 kHz, except the degrade, which folds back a little differently, and has no latency. The parameter names and values follow the language of your operating system: German on German systems, English on all others.
 
+## Cody Cut
+
+Cody Cut is a breakbeat cutter: while your DAW plays, it records its input and plays the last bars again in new cuts, repeats and rolls, in the DAW's tempo and time signature, without latency. Each phrase of one, two or four bars gets a plan of its own from the settings and the seed, so the same settings and seed cut the same phrase the same way. It follows the ideas of Nick Collins' BBCut library in three styles:
+
+- **Classic**: blocks of odd sizes, three, five or seven steps, repeated, which cut across the beat.
+- **Warp**: statements and rolls, even ones and ones that speed up.
+- **Change ringing**: the blocks of a bar swapped in the pattern of four bells.
+
+A phrase can end in a roll, and single cuts can play backwards, higher or lower, stop like tape, be gated, crushed or filtered, each by its chance. Cuts begin on the transients of what they play, the hit of a drum a few milliseconds off the grid, which an onset detector after SuperFlux finds in the input. Three MIDI keys play it live: C1 cuts while held, even with the cutting off, D1 rolls the step where it was struck, and E1 plays the cuts that start backwards.
+
+The window has two tabs, **Cuts** and **Effects**, and both show the cut plan of the phrase that plays: each cut as a block with the step of a bar it plays from and the marks of its effects, and the playhead. Seven factory presets, preset files and the randomizer work as in Cody Reverb.
+
+| Parameter | Range | What it does |
+|---|---|---|
+| Cutting | on, off | Cuts while the DAW plays; off, the input passes, but C1 still cuts |
+| Style | Classic, Warp, Change ringing | How the phrase is cut |
+| Grid | 1/8, 1/16, 1/32, 1/8 and 1/16 triplets | The smallest step of the cuts |
+| Phrase | 1, 2 or 4 bars | How long a plan lasts |
+| Density | 0 to 100 % | The chance that a block is cut rather than played as it came in |
+| Repeats | 1 to 4 | The most times a cut plays in a row |
+| Chaos | 0 to 100 % | The chance that a cut plays from another place of the bar than its own |
+| Seed | 0 to 999 | The number the plans follow |
+| Roll chance, Roll length, Roll speed, Acceleration | 0 to 100 %, 12.5 to 100 % of a bar, 1 to 4 per step, 0.5 to 0.95 × | The roll at the end of a phrase: how often, how long, how fast, and how much faster each cut of a warp roll gets |
+| Fade | 0.5 to 20 ms | The crossfade at the edges of the cuts |
+| Snap to transients, Snap range, Sensitivity | on, off, 1 to 50 ms, 0 to 100 % | Moves the beginning of a cut to the nearest transient within the range; a higher sensitivity finds softer ones |
+| Reverse, Pitch, Tape stop, Gate, Crush, Filter | 0 to 100 % | The chance of each effect on a cut |
+| Pitch range, Gate length, Crush bits, Crush rate | 1 to 24 semitones, 10 to 90 %, 2 to 16 bits, 1 to 22.05 kHz | How far a cut plays higher or lower at most, how much of it a gate lets through, and the crusher |
+| Mix, Output, Bypass | 0 to 100 %, −24 to +12 dB, on, off | The share of the cuts against the input, the output level, and the bypass |
+
+## Cody Kick
+
+Cody Kick is a kick drum synthesizer for hardstyle, rawstyle, techno and drum and bass, an instrument played by MIDI notes. Each note strikes a kick: an oscillator whose pitch falls along a curve from its start through five points into the tail, whose note is the key struck, so the kick follows the key of the song; a punch on top, a click or noise; up to four stages of distortion in series; and, if you like, a reverse bass that swells after each kick into the next beat, in the DAW's tempo, and that the kick ducks. A new kick cuts the one before, without a click. It has no latency and sounds the same at every sample rate from 44.1 to 192 kHz.
+
+The window has three tabs. **Kick** and **Curve** show the pitch curve over the level: drag a circle to move a point, its time to the side and its pitch up and down, drag a diamond to bend the way to it, and double-click either to reset it. The time runs on a square-root scale, so the first milliseconds, where the pitch falls fastest, get room. **Kick** holds the tone, the level, the punch and the reverse bass; **Load sample…** under the punch picks a WAV file for the punch, 8 to 32 bits or 32-bit floats at 8 to 384 kHz, of which the first two seconds play, mixed to one channel. The project remembers where the file is and loads it again; if it is gone, the punch stays silent until you load it anew. **Curve** holds the points of the curve in a table, and **Distortion** the four stages. Seven factory presets, from Euphoric and Rawstyle to Boom, preset files and the randomizer work as in Cody Reverb; the randomizer leaves the tuning, the velocity, the pitch of the tail and of the reverse bass, the output level and the bypass alone.
+
+| Parameter | Range | What it does |
+|---|---|---|
+| Tune | −24 to +24 semitones | Moves the tail from the key struck |
+| Wave | Sine, Triangle, Saw, Square | The oscillator's wave, without aliasing |
+| Velocity | 0 to 100 % | How much softer a softly struck key plays |
+| Start pitch, Point 1 to 5 pitch | 0 to 72, −12 to 72 semitones | The pitch curve, in semitones above the tail; point 5 is where it ends |
+| Point 1 to 5 time | 0.1 to 2000 ms | The time from the point before |
+| Point 1 to 5 bend | −100 to 100 % | The way from the point before: positive falls fast first, as a drum's pitch does |
+| Attack, Hold, Decay, Decay bend | 0.05 to 50 ms, 0 to 2000 ms, 10 to 5000 ms, −100 to 100 % | The level: up, held, and down to silence |
+| Punch, Punch level, Punch decay, Punch tone | Click, Noise, Sample; 0 to 100 %, 1 to 100 ms, 200 Hz to 16 kHz | The punch on top: a short tone or a band of noise at the tone's frequency, which falls in the decay, or the sample you load, at its own pitch and length |
+| Punch distorted | on, off | Sends the punch through the distortion, or past it |
+| Stage 1 to 4, drive, hardness, low cut, high cut | on, off; 0 to 36 dB, 0 to 100 %, 20 Hz to 2 kHz, 1 to 20 kHz | Each stage of the distortion, from soft to hard, with a low cut before and a high cut after it, oversampled four times |
+| Reverse bass, level, length, pitch, bend, ducking | on, off; 0 to 100 %, 12.5 to 75 % of a beat, −24 to +24 semitones, −100 to 100 %, 0 to 100 % | The tone that swells into the next beat: how loud, how long before the beat, how far from the tail, how it swells, and how much the kick lowers it |
+| Output, Bypass | −24 to +12 dB, on, off | The output level and the bypass |
+
 ## Documentation
 
-- [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md): how the plugin works inside
+- [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md): how the plugins work inside
 - [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md): building, testing, CI and releasing, and how to contribute
 - [CHANGELOG.md](CHANGELOG.md): what changed in each version
 
 ## License
 
-Cody Reverb is licensed under the [GNU General Public License v3.0 only](LICENSE). Its VST3 support uses nih-plug's VST3 bindings, which are licensed under the GPLv3 as well. Its window has egui's fonts built in, Ubuntu Light under the Ubuntu Font Licence 1.0 and Noto Emoji under the SIL Open Font License 1.1, which allow bundling them with any software.
+Cody Reverb, Cody Cut and Cody Kick are licensed under the [GNU General Public License v3.0 only](LICENSE). Its VST3 support uses the bindings of the [vst3](https://github.com/coupler-rs/vst3-rs) crate, under the MIT or Apache-2.0 license, like Steinberg's VST3 SDK, which has been under the MIT license since version 3.8. Its window has egui's fonts built in, Ubuntu Light under the Ubuntu Font Licence 1.0 and Noto Emoji under the SIL Open Font License 1.1, which allow bundling them with any software.

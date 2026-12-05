@@ -7,7 +7,7 @@ on:
   push:
     branches: ["main"]
   pull_request:
-    branches: ["main"]
+    branches: ["main", "dev"]
   schedule:
     # New advisories for actions also affect unchanged workflows, so check regularly.
     - cron: '29 6 * * 1'

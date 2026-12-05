@@ -1,30 +1,20 @@
 //! What the about window lists besides its texts: the libraries Cody Reverb is built with, and the
 //! research its signal processing rests on. Names and titles, the same in every language.
 
-/// A library the plugin is built with: its name, what it does for the plugin, its license and
-/// its home.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct Library {
-    /// The library's name.
-    pub name: &'static str,
-    /// Its license, as an SPDX expression.
-    pub license: &'static str,
-    /// Where it lives.
-    pub url: &'static str,
-}
+pub use cody_model::about::Library;
 
 /// The libraries the plugin is built with, the larger ones; the full list with every license is
 /// in the plugin's repository, as cargo deny checks it.
 pub const LIBRARIES: [Library; 5] = [
     Library {
-        name: "nih-plug",
+        name: "nice-plug",
         license: "ISC",
-        url: "https://github.com/robbert-vdh/nih-plug",
+        url: "https://codeberg.org/RustAudio/nice-plug",
     },
     Library {
-        name: "vst3-sys",
-        license: "GPL-3.0",
-        url: "https://github.com/robbert-vdh/vst3-sys",
+        name: "vst3",
+        license: "MIT OR Apache-2.0",
+        url: "https://github.com/coupler-rs/vst3-rs",
     },
     Library {
         name: "egui",

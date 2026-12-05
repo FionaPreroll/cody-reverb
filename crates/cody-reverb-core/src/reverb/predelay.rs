@@ -5,9 +5,9 @@
 //! position, which would shift the pitch, but cross-fades over [`FADE_SECONDS`] from the old one
 //! to the new one.
 
-use crate::dsp::delay::DelayLine;
-use crate::dsp::filter::OnePole;
-use crate::dsp::{capacity, samples};
+use cody_dsp::delay::DelayLine;
+use cody_dsp::filter::OnePole;
+use cody_dsp::{capacity, samples};
 
 /// The longest pre-delay, in seconds.
 pub const MAX_SECONDS: f32 = 1.0;

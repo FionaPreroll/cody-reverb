@@ -11,11 +11,11 @@
 //! assert_eq!(order.index(), 119);
 //! ```
 
-use crate::effects::Effect;
+use crate::effects::{Effect, FromParams as _};
 use crate::effects::{chorus::Chorus, degrade::Degrade, distortion::Distortion, flanger::Flanger};
-use crate::gain::Ramp;
 use crate::i18n::{Param, Slot};
 use crate::reverb::Reverb;
+use cody_dsp::gain::Ramp;
 
 /// How long each half of the change of the order takes, in seconds.
 pub const ORDER_FADE_SECONDS: f32 = 0.01;
@@ -181,7 +181,7 @@ impl Chain {
     /// A chain in the first order, with the effects off, at a sample rate in Hz. It allocates.
     #[must_use]
     pub fn new(sample_rate: f32) -> Self {
-        let length = crate::dsp::samples(ORDER_FADE_SECONDS, sample_rate)
+        let length = cody_dsp::samples(ORDER_FADE_SECONDS, sample_rate)
             .round()
             .clamp(1.0, f32::from(u16::MAX));
         #[expect(

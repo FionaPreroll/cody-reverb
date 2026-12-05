@@ -18,3 +18,13 @@ All changes users of Cody Reverb can notice are listed here. The format follows 
 - Presets: twelve factory presets, and loading and saving preset files, which are JSON and refuse what isn't a preset or comes from a newer version.
 - A randomizer, which leaves alone the parameters you lock with the box in front of their names.
 - A window with three tabs, Main, Details and EQ with the EQs' curves, and an about window; in English and German, as the operating system.
+- Cody Cut, a breakbeat cutter, as a second VST3 and CLAP plugin in the same archives: while the DAW plays, it cuts, repeats and rolls the last bars in the DAW's tempo and time signature, in three styles after Nick Collins' BBCut (classic, warp, change ringing), with a plan per phrase of one, two or four bars that the same seed always makes the same.
+- Cody Cut's effects on single cuts, each by its chance: reverse, pitch, tape stop, gate, bitcrusher and filter, and a roll at the end of a phrase.
+- Cody Cut begins its cuts on the transients of the input within a snap range, found by an onset detector after SuperFlux.
+- Cody Cut plays live from MIDI: C1 cuts while held, D1 rolls the step where it was struck, E1 plays the cuts that start backwards.
+- Cody Cut's window shows the cut plan of the phrase that plays, with the playhead, in two tabs, Cuts and Effects; with seven factory presets, preset files and the randomizer.
+- Cody Kick, a kick drum synthesizer, as a third VST3 and CLAP plugin in the same archives: MIDI notes strike a kick whose pitch falls along a curve of five points into a tail in the key struck, with a sine, triangle, saw or square wave without aliasing, attack, hold and decay, and a click or noise as punch.
+- Cody Kick's distortion: up to four stages in series, each with drive, hardness, a low cut before and a high cut after it, oversampled four times.
+- Cody Kick's reverse bass, which swells after each kick into the next beat in the DAW's tempo and which the kick ducks.
+- Cody Kick's punch can be a sample: load a WAV file of 8 to 32 bits or 32-bit floats, which plays at its own pitch and length; the project remembers where the file is and loads it again.
+- Cody Kick's window draws the pitch curve over the level: drag its points and bend the ways between them with the mouse; in three tabs, Kick, Curve and Distortion, with seven factory presets, preset files and the randomizer.

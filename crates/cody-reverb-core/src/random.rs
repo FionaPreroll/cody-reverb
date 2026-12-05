@@ -1,6 +1,7 @@
-//! The randomizer: new values for the parameters that aren't locked, each within a range that
-//! still sounds like a reverb, so a click on the dice gives a starting point rather than noise.
-//! The levels, the bypass and the freeze are never randomized.
+//! Cody Reverb's randomizer, the shared one of `cody_model::random`: new values for the parameters
+//! that aren't locked, each within a range that still sounds like a reverb ([`range`]), so a click
+//! on the dice gives a starting point rather than noise. The levels, the bypass and the freeze are
+//! never randomized.
 //!
 //! The locks are saved with the project, as the IDs of the locked parameters.
 //!
@@ -14,46 +15,28 @@
 //! assert_eq!(preset.value(Param::Time), Param::Time.spec().default);
 //! ```
 
+pub use cody_model::random::{MAX_LOCKS, SWITCH_ON};
 use serde::{Deserialize, Serialize};
 
-use crate::dsp::lfo::Rng;
 use crate::i18n::Param;
-use crate::params::Scale;
-use crate::preset::{Preset, in_presets};
+use crate::model::MODEL;
+use crate::preset::Preset;
 
-/// The share of the effects and EQs that a randomizing switches on.
-pub const SWITCH_ON: f32 = 0.25;
-
-/// The most IDs read from saved locks.
-pub const MAX_LOCKS: usize = 256;
-
-/// The parameters that the randomizer leaves alone.
+/// The parameters that the randomizer leaves alone, saved as their IDs.
 #[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
 #[serde(from = "Vec<String>", into = "Vec<String>")]
-pub struct Locks {
-    locked: Vec<Param>,
-}
+pub struct Locks(cody_model::random::Locks);
 
 impl From<Vec<String>> for Locks {
     /// The locks of saved IDs: unknown ones are left out, as is anything past [`MAX_LOCKS`].
     fn from(ids: Vec<String>) -> Self {
-        let mut locks = Self::default();
-        for id in ids.iter().take(MAX_LOCKS) {
-            if let Some(param) = Param::from_id(id) {
-                locks.set(param, true);
-            }
-        }
-        locks
+        Self(cody_model::random::Locks::from_ids(MODEL, &ids))
     }
 }
 
 impl From<Locks> for Vec<String> {
     fn from(locks: Locks) -> Self {
-        locks
-            .locked
-            .iter()
-            .map(|param| param.spec().id.to_owned())
-            .collect()
+        locks.0.ids(MODEL)
     }
 }
 
@@ -61,21 +44,31 @@ impl Locks {
     /// Whether a parameter is locked.
     #[must_use]
     pub fn is_locked(&self, param: Param) -> bool {
-        self.locked.contains(&param)
+        self.0.is_locked(param.index())
     }
 
     /// Locks or unlocks a parameter.
     pub fn set(&mut self, param: Param, locked: bool) {
-        self.locked.retain(|p| *p != param);
-        if locked {
-            self.locked.push(param);
-        }
+        self.0.set(param.index(), locked);
     }
 
     /// The locked parameters, in the order they were locked.
+    pub fn locked(&self) -> impl Iterator<Item = Param> + '_ {
+        self.0
+            .locked()
+            .iter()
+            .filter_map(|index| Param::from_index(*index))
+    }
+
+    /// The locks as the shared code knows them, by the parameters' indices.
     #[must_use]
-    pub fn locked(&self) -> &[Param] {
-        &self.locked
+    pub fn shared(&self) -> &cody_model::random::Locks {
+        &self.0
+    }
+
+    /// The locks as the shared code knows them, to change, e.g. from the window.
+    pub fn shared_mut(&mut self) -> &mut cody_model::random::Locks {
+        &mut self.0
     }
 }
 
@@ -109,51 +102,17 @@ pub fn range(param: Param) -> Option<(f32, f32)> {
     })
 }
 
-/// A share from 0 to 1 from the generator.
-fn unit(rng: &mut Rng) -> f32 {
-    f32::midpoint(rng.next_bipolar(), 1.0)
-}
-
 /// A preset with random values for the parameters that aren't locked, and the current values for
 /// the others, from a seed, e.g. the time.
 #[must_use]
 pub fn randomize(name: &str, current: &dyn Fn(Param) -> f32, locks: &Locks, seed: u32) -> Preset {
-    let mut rng = Rng::new(seed.max(1));
-    let mut values = [0.0_f32; Param::ALL.len()];
-    for (slot, param) in values.iter_mut().zip(Param::ALL) {
-        // Every parameter draws, so a lock doesn't change the others' values for a seed.
-        let draw = unit(&mut rng);
-        let spec = param.spec();
-        *slot = match range(param) {
-            Some(_) if spec.unit == crate::params::Unit::Toggle => {
-                if draw < SWITCH_ON {
-                    1.0
-                } else {
-                    0.0
-                }
-            }
-            Some((low, high)) if !locks.is_locked(param) && in_presets(param) => {
-                if spec.scale == Scale::Logarithmic {
-                    low * (high / low).powf(draw)
-                } else if spec.unit == crate::params::Unit::Order {
-                    (draw * spec.max).round()
-                } else {
-                    low + (high - low) * draw
-                }
-            }
-            _ => current(param),
-        };
-        if locks.is_locked(param) {
-            *slot = current(param);
-        }
-    }
-    Preset::capture(name, &|param| {
-        Param::ALL
-            .iter()
-            .zip(values)
-            .find(|(p, _)| **p == param)
-            .map_or(param.spec().default, |(_, value)| value)
-    })
+    Preset::from_shared(cody_model::random::randomize(
+        MODEL,
+        name,
+        &|index| Param::from_index(index).map_or(0.0, current),
+        &locks.0,
+        seed,
+    ))
 }
 
 #[cfg(test)]
@@ -206,6 +165,9 @@ mod tests {
             })
             .sum();
         assert!((10..50).contains(&ons), "{ons}");
+        // The order of the chain draws whole numbers.
+        let order = randomize("R", &current, &locks, 5).value(Param::Order);
+        assert!((order - order.round()).abs() < f32::EPSILON);
     }
 
     #[test]
@@ -215,16 +177,20 @@ mod tests {
         locks.set(Param::Mix, true);
         locks.set(Param::Time, true);
         locks.set(Param::Mix, false);
-        assert_eq!(locks.locked(), [Param::Time]);
+        assert_eq!(locks.locked().collect::<Vec<_>>(), [Param::Time]);
+        assert_eq!(locks.shared().locked(), [Param::Time.index()]);
+        locks.shared_mut().set(Param::Size.index(), true);
+        assert!(locks.is_locked(Param::Size));
+        locks.set(Param::Size, false);
         let json = serde_json::to_string(&locks).unwrap();
         assert_eq!(json, r#"["rev_time"]"#);
         let back: Locks = serde_json::from_str(r#"["rev_time","no_such","rev_size"]"#).unwrap();
         assert!(back.is_locked(Param::Time) && back.is_locked(Param::Size));
-        assert_eq!(back.locked().len(), 2);
+        assert_eq!(back.locked().count(), 2);
         let many: Vec<String> = (0..MAX_LOCKS + 10)
             .map(|_| String::from("rev_mix"))
             .collect();
-        assert_eq!(Locks::from(many).locked(), [Param::Mix]);
+        assert_eq!(Locks::from(many).locked().collect::<Vec<_>>(), [Param::Mix]);
         assert!(serde_json::from_str::<Locks>("{}").is_err());
     }
 }

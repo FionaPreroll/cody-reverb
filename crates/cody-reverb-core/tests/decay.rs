@@ -2,7 +2,8 @@
 //! octave band by Schroeder's backward integration, at every sample rate the plugin supports. The
 //! time set is the time it takes, and the sound is the same at every rate.
 
-use cody_reverb_core::analysis::{decay_by_band, energy_db, impulse_response};
+use cody_dsp::analysis::{decay_by_band, energy_db};
+use cody_reverb_core::analysis::impulse_response;
 use cody_reverb_core::reverb::Settings;
 
 const RATES: [f32; 4] = [44_100.0, 48_000.0, 96_000.0, 192_000.0];

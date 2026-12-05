@@ -1,8 +1,19 @@
 # The crates of Cody Reverb, see docs/ARCHITECTURE.md:
+# - crates/cody-dsp: the signal processing that the plugins of the suite share, without plugin
+#   APIs, GUI or I/O
+# - crates/cody-model: languages, parameter specs, presets and the randomizer, which the plugins
+#   of the suite share, without plugin APIs, GUI or I/O
+# - crates/cody-glue: the translation between nice-plug and a plugin's model: its host parameters,
+#   made by a macro from its parameter table
+# - crates/cody-gui: the parts of the window that the plugins of the suite share, with egui
 # - crates/cody-reverb-core: the plugin's logic, its signal processing and its texts, without
 #   plugin APIs, GUI or I/O
-# - crates/cody-reverb: the plugin, which connects that logic to the hosts through nih-plug
-# - xtask: bundles the plugin as VST3 and CLAP
+# - crates/cody-reverb: the plugin, which connects that logic to the hosts through nice-plug
+# - crates/cody-cut-core: Cody Cut's logic, a breakbeat cutter, without plugin APIs, GUI or I/O
+# - crates/cody-cut: Cody Cut as a plugin, through nice-plug
+# - crates/cody-kick-core: Cody Kick's logic, a kick drum synthesizer, without plugin APIs, GUI or I/O
+# - crates/cody-kick: Cody Kick as a plugin, through nice-plug
+# - xtask: bundles the plugins as VST3 and CLAP
 [workspace]
 members = ["crates/*", "xtask"]
 resolver = "3"
@@ -18,15 +29,28 @@ repository = "https://github.com/FionaPreroll/cody-reverb"
 publish = false
 
 [workspace.dependencies]
+cody-cut-core = { path = "crates/cody-cut-core" }
+cody-dsp = { path = "crates/cody-dsp" }
+cody-glue = { path = "crates/cody-glue" }
+cody-gui = { path = "crates/cody-gui" }
+cody-kick-core = { path = "crates/cody-kick-core" }
+cody-model = { path = "crates/cody-model" }
+# Hands the samples of Cody Kick's punch to the audio thread and back without locks; nice-plug
+# brings it already, see Dependencies in docs/DEVELOPMENT.md.
+crossbeam-queue = "0.3.14"
 cody-reverb-core = { path = "crates/cody-reverb-core" }
-# nih-plug isn't on crates.io: the fork of AudioRef, pinned to a commit of its branch `main`, the
-# same as AudioRef's, see Dependencies in docs/DEVELOPMENT.md. Keep the revisions the same.
-nih_plug = { git = "https://github.com/FionaPreroll/nih-plug.git", rev = "42b818b5b7db8eff5d894918d9a82d74ca47a0e5", default-features = false, features = ["vst3"] }
-# The window: egui through nih-plug's adapter, from the same fork and commit, with the workaround
+# nice-plug, the community's successor of nih-plug: the fork of the suite, pinned to a commit of its
+# branch `main`, which is nice-plug with two fixes on top, see Dependencies in docs/DEVELOPMENT.md.
+# Keep the revisions the same.
+nice-plug = { git = "https://github.com/FionaPreroll/nih-plug.git", rev = "a0d8ab42a49e7292dd4cb8635f4bfac7876e413f", default-features = false, features = ["editor", "vst3"] }
+# The window: egui through nice-plug's adapter, from the same fork and commit, with the workaround
 # that gives the window the keyboard focus while it edits text, see Dependencies in
 # docs/DEVELOPMENT.md.
-nih_plug_egui = { git = "https://github.com/FionaPreroll/nih-plug.git", rev = "42b818b5b7db8eff5d894918d9a82d74ca47a0e5", features = ["keyboard_focus_workaround"] }
-nih_plug_xtask = { git = "https://github.com/FionaPreroll/nih-plug.git", rev = "42b818b5b7db8eff5d894918d9a82d74ca47a0e5" }
+nice-plug-egui = { git = "https://github.com/FionaPreroll/nih-plug.git", rev = "a0d8ab42a49e7292dd4cb8635f4bfac7876e413f", features = ["keyboard_focus_workaround"] }
+# egui itself, which nice-plug-egui doesn't re-export: the version nice-plug-egui uses, as both must
+# be the same, with its fonts, which neither turns on by default.
+egui = { version = "0.37.0", default-features = false, features = ["default_fonts"] }
+nice-plug-xtask = { git = "https://github.com/FionaPreroll/nih-plug.git", rev = "a0d8ab42a49e7292dd4cb8635f4bfac7876e413f" }
 sys-locale = "0.3.2"
 # The format of the presets and of the locks in the saved state, as in AudioRef.
 serde = { version = "1.0.229", features = ["derive"] }
@@ -34,9 +58,10 @@ serde_json = "1.0.154"
 # The system's dialog that picks a preset file, as in AudioRef; through the desktop portal on
 # Linux, so the plugin links no GTK.
 rfd = { version = "0.18.0", default-features = false, features = ["xdg-portal"] }
-# Queues the dialog on macOS's main thread, outside the window's frame, see src/browse.rs.
+# Queues the dialog on macOS's main thread, outside the window's frame, see
+# crates/cody-gui/src/browse.rs.
 dispatch2 = { version = "0.3.1", default-features = false, features = ["std"] }
-# Only for xtask: its errors, as those of nih_plug_xtask, and WAV files of the rendered sound.
+# Only for xtask: its errors, as those of nice-plug-xtask, and WAV files of the rendered sound.
 anyhow = "1.0.105"
 hound = "3.5.1"
 

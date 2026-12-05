@@ -9,9 +9,10 @@ publish.workspace = true
 
 [dependencies]
 anyhow.workspace = true
+cody-dsp.workspace = true
 cody-reverb-core.workspace = true
 hound.workspace = true
-nih_plug_xtask.workspace = true
+nice-plug-xtask.workspace = true
 
 [lints]
 workspace = true

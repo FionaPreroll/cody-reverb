@@ -1,0 +1,25 @@
+[package]
+name = "cody-kick"
+description = "Cody Kick, a kick drum synthesizer: the VST3 and CLAP plugin."
+readme = "../../README.md"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[lib]
+# cdylib for the plugin bundles, lib for the tests.
+crate-type = ["cdylib", "lib"]
+
+[dependencies]
+cody-dsp.workspace = true
+cody-glue.workspace = true
+cody-gui.workspace = true
+cody-kick-core.workspace = true
+crossbeam-queue.workspace = true
+nice-plug.workspace = true
+egui.workspace = true
+
+[lints]
+workspace = true
