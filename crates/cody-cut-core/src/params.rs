@@ -109,6 +109,9 @@ impl Param {
             Self::Accel => spec("accel", 0.5, 0.95, 0.8, Unit::Factor, Linear),
             Self::Seed => spec("seed", 0.0, 999.0, 1.0, Unit::Count, Linear),
             Self::Fade => spec("fade", 0.5, 20.0, 3.0, Unit::Milliseconds, Logarithmic),
+            Self::Snap => spec("snap", 0.0, 1.0, 1.0, Unit::Toggle, Linear),
+            Self::SnapRange => spec("snap_range", 1.0, 50.0, 20.0, Unit::Milliseconds, Linear),
+            Self::Sensitivity => chance("snap_sensitivity", 0.5),
             Self::Reverse => chance("fx_reverse", 0.1),
             Self::Pitch => chance("fx_pitch", 0.1),
             Self::PitchRange => spec("fx_pitch_range", 1.0, 24.0, 12.0, Unit::Semitones, Linear),
@@ -200,6 +203,7 @@ mod tests {
             (Param::Repeats, 3.0, "3", "3"),
             (Param::PitchRange, 12.0, "12.0 st", "12,0 HT"),
             (Param::Fade, 3.0, "3.00 ms", "3,00 ms"),
+            (Param::SnapRange, 20.0, "20.0 ms", "20,0 ms"),
             (Param::CrushRate, 8_000.0, "8.00 kHz", "8,00 kHz"),
             (Param::Cutting, 1.0, "On", "An"),
         ];

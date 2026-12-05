@@ -1,6 +1,6 @@
 //! The logic of Cody Cut, a breakbeat cutter: it records the input and, in the host's tempo, plays
-//! the last bars again in new cuts, repeats and rolls, with effects on single cuts. Its texts are
-//! in English and German.
+//! the last bars again in new cuts, repeats and rolls, with effects on single cuts, each cut
+//! beginning on the transient nearest to its place. Its texts are in English and German.
 //!
 //! The crate knows nothing of plugin APIs, GUIs or files, so its tests need no host. The plugin,
 //! `crates/cody-cut`, connects it to the hosts through nih-plug. The building blocks of the signal

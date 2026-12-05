@@ -7,6 +7,11 @@
 //! Three notes play the cutter live: C1 cuts while held, even with the cutting switched off, D1
 //! rolls the step where it was struck, and E1 plays the cuts that start backwards.
 //!
+//! An onset detector (`cody_dsp::onset`) listens to the input and remembers where its transients
+//! began. With snapping on, a cut begins on the transient nearest to the place the plan gives it,
+//! within the snap range: a hit a few milliseconds off the grid plays from its attack, not from just
+//! before or into it. It never moves a cut to what hasn't come in yet.
+//!
 //! ```
 //! use cody_cut_core::engine::Engine;
 //! use cody_dsp::time::Transport;
@@ -21,6 +26,7 @@
 
 use cody_dsp::filter::Pass;
 use cody_dsp::gain::{Ramp, db_to_gain, ramp_samples};
+use cody_dsp::onset::{Detector, THRESHOLD};
 use cody_dsp::record::Recorder;
 use cody_dsp::smooth::Smoother;
 use cody_dsp::time::{Note, Transport};
@@ -34,6 +40,9 @@ pub const RECORD_SECONDS: f32 = 10.0;
 
 /// The voices that play cuts at once: the current one and those still fading out.
 pub const VOICES: usize = 3;
+
+/// The onsets remembered: more than the recording holds, as they come at most every 30 ms.
+pub const ONSETS: usize = 512;
 
 /// The key that cuts while it is held, even with the cutting switched off: C1.
 pub const CUT_KEY: u8 = 36;
@@ -55,7 +64,9 @@ enum Playing {
 /// A voice: a cut, in beats of the song, and its fades, crusher and filter.
 #[derive(Debug, Clone, Copy, PartialEq)]
 struct Voice {
+    /// The cut it plays, snapped to a transient, and the cut of the plan, before that.
     cut: Cut,
+    planned: Cut,
     active: bool,
     /// Samples since it started.
     age: f32,
@@ -73,6 +84,7 @@ struct Voice {
 impl Voice {
     const SILENT: Self = Self {
         cut: Cut::straight(0.0, 0.0),
+        planned: Cut::straight(0.0, 0.0),
         active: false,
         age: 0.0,
         fade: 1.0,
@@ -103,6 +115,8 @@ struct Levels {
     mix: f32,
     cutting: bool,
     fade_seconds: f32,
+    snap: bool,
+    snap_seconds: f32,
     crush_bits: f32,
     crush_rate: f32,
 }
@@ -123,6 +137,10 @@ struct Keys {
 pub struct Engine {
     sample_rate: f32,
     recorder: Recorder,
+    detector: Detector,
+    /// Where the last onsets began in the recording, in a ring, and the slot of the next.
+    onsets: [f64; ONSETS],
+    onset_slot: usize,
     plan: Plan,
     planned: Option<(i64, Settings)>,
     /// The plans made so far, which tells a new plan from the last.
@@ -157,6 +175,9 @@ impl Engine {
                 RECORD_SECONDS,
                 sample_rate,
             ))),
+            detector: Detector::new(sample_rate),
+            onsets: [f64::NEG_INFINITY; ONSETS],
+            onset_slot: 0,
             plan: Plan::new(),
             planned: None,
             plans: 0,
@@ -167,6 +188,8 @@ impl Engine {
                 mix: 1.0,
                 cutting: true,
                 fade_seconds: 0.003,
+                snap: true,
+                snap_seconds: 0.02,
                 crush_bits: 6.0,
                 crush_rate: 8_000.0,
             },
@@ -198,9 +221,15 @@ impl Engine {
             mix: get(Param::Mix),
             cutting: get(Param::Cutting) >= 0.5,
             fade_seconds: get(Param::Fade) / 1_000.0,
+            snap: get(Param::Snap) >= 0.5,
+            snap_seconds: get(Param::SnapRange) / 1_000.0,
             crush_bits: get(Param::CrushBits),
             crush_rate: get(Param::CrushRate),
         };
+        // From 4.4 at no sensitivity over SuperFlux's 1.1 at half to 0.275 at full.
+        let sensitivity = get(Param::Sensitivity);
+        self.detector
+            .set_threshold(THRESHOLD * 4.0_f32.powf(1.0 - 2.0 * sensitivity));
         self.output.set_target(self.levels.output);
         self.bypass
             .set_target(if self.levels.bypass { 1.0 } else { 0.0 });
@@ -211,6 +240,9 @@ impl Engine {
     /// anew; the levels jump to their targets.
     pub fn reset(&mut self) {
         self.recorder.clear();
+        self.detector.reset();
+        self.onsets = [f64::NEG_INFINITY; ONSETS];
+        self.onset_slot = 0;
         self.voices = [Voice::SILENT; VOICES];
         self.playing = None;
         self.planned = None;
@@ -253,6 +285,9 @@ impl Engine {
             }
             let dry = (*l, *r);
             self.recorder.push(dry.0, dry.1);
+            if let Some(age) = self.detector.push(f32::midpoint(dry.0, dry.1)) {
+                self.onset(self.recorder.newest() - f64::from(age * self.sample_rate));
+            }
             match beats {
                 Some(_) if self.since.is_none() => self.since = Some(self.recorder.newest()),
                 None => self.since = None,
@@ -284,6 +319,38 @@ impl Engine {
             *l = mixed(dry.0, cut.0);
             *r = mixed(dry.1, cut.1);
         }
+    }
+
+    /// Remembers where an onset began in the recording.
+    fn onset(&mut self, position: f64) {
+        for slot in self.onsets.iter_mut().skip(self.onset_slot).take(1) {
+            *slot = position;
+        }
+        self.onset_slot = (self.onset_slot + 1) % ONSETS;
+    }
+
+    /// The cut moved to begin on the transient nearest to its source, within the snap range, if
+    /// snapping is on and one lies there: never to what hasn't come in while it plays. Cuts that
+    /// play the input as it comes stay.
+    fn snap(&self, cut: Cut, beats: f64, samples_per_beat: f64) -> Cut {
+        if !self.levels.snap || cut.kind == Kind::Straight {
+            return cut;
+        }
+        // Where the source lies in the recording, which holds the input up to now, `beats`.
+        let source = self.recorder.newest() - (beats - cut.source) * samples_per_beat;
+        // How far behind the input the cut reads, at its ends, where it reads closest.
+        let behind = |elapsed: f64| cut.start + elapsed - cut.read_at(elapsed);
+        let latest = behind(0.0).min(behind(cut.length)) * samples_per_beat;
+        let range = f64::from(self.levels.snap_seconds * self.sample_rate);
+        self.onsets
+            .iter()
+            .map(|onset| onset - source)
+            .filter(|offset| (-range..=range.min(latest)).contains(offset))
+            .min_by(|a, b| a.abs().total_cmp(&b.abs()))
+            .map_or(cut, |offset| Cut {
+                source: cut.source + offset / samples_per_beat,
+                ..cut
+            })
     }
 
     /// Takes a note: the keys of the cutting, the roll and reverse.
@@ -335,7 +402,9 @@ impl Engine {
                     kind: Kind::Roll,
                     effects: crate::plan::Effects::NONE,
                 };
-                self.start(cut.fit(bar_beats), playing, samples_per_beat);
+                let cut = cut.fit(bar_beats);
+                let snapped = self.snap(cut, beats, samples_per_beat);
+                self.start(snapped, cut, playing, samples_per_beat);
             }
             return;
         }
@@ -356,16 +425,18 @@ impl Engine {
         let same = self
             .voices
             .iter()
-            .any(|voice| voice.active && voice.release_at.is_infinite() && voice.cut == cut);
+            .any(|voice| voice.active && voice.release_at.is_infinite() && voice.planned == cut);
         if same {
             self.playing = Some(playing);
         } else {
-            self.start(cut, playing, samples_per_beat);
+            let snapped = self.snap(cut, beats, samples_per_beat);
+            self.start(snapped, cut, playing, samples_per_beat);
         }
     }
 
-    /// Starts a voice for a cut, in beats, and fades out the others while it fades in.
-    fn start(&mut self, cut: Cut, playing: Playing, samples_per_beat: f64) {
+    /// Starts a voice for a cut, in beats, snapped from the cut of the plan, and fades out the
+    /// others while it fades in.
+    fn start(&mut self, cut: Cut, planned: Cut, playing: Playing, samples_per_beat: f64) {
         #[expect(clippy::cast_possible_truncation, reason = "samples of a cut")]
         let length = (cut.length * samples_per_beat) as f32;
         // At most half the cut, so its fades never overlap.
@@ -400,6 +471,7 @@ impl Engine {
         for voice in self.voices.iter_mut().skip(slot).take(1) {
             *voice = Voice {
                 cut,
+                planned,
                 active: true,
                 age: 0.0,
                 fade,
@@ -478,7 +550,7 @@ mod tests {
 
     use super::{CUT_KEY, Engine, RECORD_SECONDS, REVERSE_KEY, ROLL_KEY};
     use crate::i18n::Param;
-    use crate::plan::Kind;
+    use crate::plan::{Cut, Effects, Kind};
 
     const RATES: [f32; 4] = [44_100.0, 48_000.0, 96_000.0, 192_000.0];
 
@@ -599,6 +671,140 @@ mod tests {
             }
             assert!(cut_found);
         }
+    }
+
+    #[test]
+    #[expect(
+        clippy::cast_precision_loss,
+        clippy::cast_possible_truncation,
+        clippy::cast_sign_loss,
+        reason = "times and counts of samples"
+    )]
+    fn cuts_begin_on_the_transients_near_their_places() {
+        // Hits 6 ms after each step of 1/8 s, in both channels; the right one also holds a slow
+        // ramp, so the difference of the channels says where the cuts read, in seconds.
+        const LATE: f64 = 0.006;
+        for (rate, snap) in [(44_100.0, 1.0), (96_000.0, 1.0), (48_000.0, 0.0)] {
+            let mut engine = engine(rate, |param| match param {
+                Param::Density | Param::Chaos => Some(1.0),
+                Param::Snap => Some(snap),
+                Param::Phrase => Some(0.0),
+                Param::RollChance | Param::Reverse | Param::Pitch => Some(0.0),
+                Param::TapeStop | Param::Gate | Param::Crush | Param::Filter => Some(0.0),
+                _ => None,
+            });
+            let step = 0.125;
+            let hit = |t: f64| {
+                let since = (t - LATE).rem_euclid(step);
+                let partials = [(220.0, 0.3), (1_130.0, 1.7), (3_570.0, 0.9), (7_900.0, 2.4)];
+                let sound: f64 = partials
+                    .iter()
+                    .map(|(hz, phase)| (core::f64::consts::TAU * hz * since + phase).sin())
+                    .sum();
+                if t < LATE {
+                    0.0
+                } else {
+                    0.2 * sound * (-since / 0.02).exp()
+                }
+            };
+            let per_sample = 120.0 / 60.0 / f64::from(rate);
+            let block = 256;
+            let mut heard = Vec::new();
+            for number in 0..(6.0 * f64::from(rate)) as usize / block {
+                let first = number * block;
+                let times: Vec<f64> = (first..first + block)
+                    .map(|n| n as f64 / f64::from(rate))
+                    .collect();
+                let mut left: Vec<f32> = times.iter().map(|t| hit(*t) as f32).collect();
+                let mut right: Vec<f32> = times
+                    .iter()
+                    .zip(&left)
+                    .map(|(t, x)| x + (t / 10.0) as f32)
+                    .collect();
+                let transport = Transport::playing(120.0, first as f64 * per_sample, 4.0);
+                engine.process(
+                    &mut [left.as_mut_slice(), right.as_mut_slice()],
+                    &transport,
+                    &[],
+                );
+                heard.extend(
+                    left.iter()
+                        .zip(&right)
+                        .map(|(l, r)| f64::from(r - l) * 10.0),
+                );
+            }
+            // The third bar, from 4 s on: in the middle of each cut, it reads 6 ms after the place
+            // of the plan where the hit lies within reach, snapped, else at the place itself.
+            let (plan, phrase) = engine.plan();
+            assert_eq!(phrase, Some(2));
+            let mut snapped = 0;
+            for cut in plan.cuts().iter().filter(|cut| cut.kind != Kind::Straight) {
+                let middle = 4.0 + (cut.start + cut.length * 0.5) * step;
+                let place = 4.0 + (cut.source + cut.length * 0.5) * step;
+                let reach = (cut.start - cut.source) * step >= LATE;
+                let expected = if reach && snap > 0.5 {
+                    place + LATE
+                } else {
+                    place
+                };
+                let at = (middle * f64::from(rate)) as usize;
+                assert!(
+                    (heard[at] - expected).abs() < 3e-4,
+                    "{rate} Hz: {cut:?} reads {} s, not {expected} s",
+                    heard[at]
+                );
+                snapped += usize::from(reach);
+            }
+            assert!(snapped > 0);
+        }
+    }
+
+    #[test]
+    fn cuts_snap_to_the_nearest_transient_that_has_come_in() {
+        // 120 bpm at 48 kHz: 24 000 samples a beat; the recording holds one second, up to beat 2.
+        let mut engine = Engine::new(48_000.0);
+        for _ in 0..48_000 {
+            engine.recorder.push(0.0, 0.0);
+        }
+        let per_beat = 24_000.0;
+        let cut = Cut {
+            start: 2.0,
+            length: 0.25,
+            source: 1.0,
+            kind: Kind::Cut,
+            effects: Effects::NONE,
+        };
+        let source = 23_999.0;
+        let snapped = |engine: &Engine, cut: Cut| {
+            (engine.snap(cut, 2.0, per_beat).source - cut.source) * per_beat
+        };
+        assert!(snapped(&engine, cut).abs() < 1e-9);
+        // The nearest within 20 ms, 960 samples, earlier or later.
+        engine.onset(source + 300.0);
+        assert!((snapped(&engine, cut) - 300.0).abs() < 1e-6);
+        engine.onset(source - 200.0);
+        engine.onset(source + 5_000.0);
+        assert!((snapped(&engine, cut) + 200.0).abs() < 1e-6);
+        // Never to what hasn't come in while the cut plays.
+        let late = Cut { source: 2.0, ..cut };
+        engine.onset(47_999.0 + 100.0);
+        assert!(snapped(&engine, late).abs() < 1e-9);
+        // Not the input as it comes, nor with snapping off.
+        let straight = Cut {
+            kind: Kind::Straight,
+            ..cut
+        };
+        assert!(snapped(&engine, straight).abs() < 1e-9);
+        engine.set_params(&|param| match param {
+            Param::Snap => 0.0,
+            _ => param.spec().default,
+        });
+        assert!(snapped(&engine, cut).abs() < 1e-9);
+        // The ring of onsets goes round.
+        for _ in 0..super::ONSETS {
+            engine.onset(0.0);
+        }
+        assert_eq!(engine.onset_slot, 4);
     }
 
     #[test]
