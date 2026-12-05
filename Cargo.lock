@@ -340,6 +340,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "cody-cut-core"
+version = "0.1.0"
+dependencies = [
+ "cody-dsp",
+ "cody-model",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "cody-dsp"
 version = "0.1.0"
 

@@ -5,7 +5,7 @@
 #   all           : Run tests and bundle the plugin (default target).
 #   build         : Build the Cargo workspace in debug mode.
 #   bundle        : Build the plugin in release mode and bundle it as VST3 and CLAP in target/bundled.
-#   lint          : Check formatting (cargo fmt), run the linter (cargo clippy), check the docs (cargo doc), that cody-dsp, cody-model and cody-reverb-core stay free of plugin APIs, GUI and I/O, and that cody-glue and cody-gui know no plugin's core.
+#   lint          : Check formatting (cargo fmt), run the linter (cargo clippy), check the docs (cargo doc), that cody-dsp, cody-model and the plugins' cores stay free of plugin APIs, GUI and I/O, and that cody-glue and cody-gui know no plugin's core.
 #   lint_fix      : Automatically apply suggestions of the compiler and Clippy, and format the code.
 #   check         : Everything a change must pass: lint, coverage, deny and, if installed, zizmor.
 #   test          : Run the Cargo tests.
@@ -43,7 +43,7 @@ COVERAGE_MIN ?= 100
 # The crates without plugin APIs, GUI or I/O: the shared ones and each plugin's core, see Code in
 # CLAUDE.md. Of the workspace's crates, a core may depend only on the shared ones, separated by |.
 SHARED = cody-dsp|cody-model
-CORES = cody-dsp cody-model cody-reverb-core
+CORES = cody-dsp cody-model cody-reverb-core cody-cut-core
 
 # The shared crates that translate between nih-plug and a plugin's model, and draw the parts of
 # the window that the plugins share: they may use nih-plug and egui but, of the workspace's

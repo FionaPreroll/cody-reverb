@@ -42,6 +42,25 @@ impl Rng {
         let unit = upper as f32 / 16_777_215.0;
         unit * 2.0 - 1.0
     }
+
+    /// The next number, from 0 to 1.
+    pub fn next_unit(&mut self) -> f32 {
+        f32::midpoint(self.next_bipolar(), 1.0)
+    }
+
+    /// The next whole number from 0 to one below `count`, or 0 if `count` is 0.
+    pub fn below(&mut self, count: u32) -> u32 {
+        // The upper bits are the better ones of xorshift: the share of the range they reach.
+        self.next_bipolar();
+        let wide = u64::from(self.state) * u64::from(count);
+        // The product's upper 32 bits, below count.
+        (wide >> 32) as u32
+    }
+
+    /// Whether a chance from 0 to 1 comes true.
+    pub fn chance(&mut self, chance: f32) -> bool {
+        self.next_unit() < chance
+    }
 }
 
 /// A random LFO: moves from one random value from −1 to 1 to the next in each period, along a
@@ -141,6 +160,29 @@ mod tests {
         }
         assert!(low < -0.99 && high > 0.99);
         assert_eq!(Rng::new(0), Rng::new(1));
+    }
+
+    #[test]
+    fn whole_numbers_and_chances_from_a_seed() {
+        let mut rng = Rng::new(3);
+        let mut seen = [0_u32; 5];
+        for _ in 0..5_000 {
+            let n = rng.below(5);
+            assert!(n < 5);
+            seen[n as usize] += 1;
+            let unit = rng.next_unit();
+            assert!((0.0..=1.0).contains(&unit));
+        }
+        // Each number comes up about as often as the others.
+        assert!(
+            seen.iter().all(|count| (800..1_200).contains(count)),
+            "{seen:?}"
+        );
+        assert_eq!(rng.below(0), 0);
+        let hits = (0..10_000).filter(|_| rng.chance(0.25)).count();
+        assert!((2_200..2_800).contains(&hits), "{hits}");
+        assert!(!rng.chance(0.0));
+        assert!(rng.chance(1.01));
     }
 
     #[test]
