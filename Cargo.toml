@@ -1,4 +1,4 @@
-# The crates of Cody Reverb, see docs/ARCHITECTURE.md:
+# The crates of the Cody Sound Suite, see docs/ARCHITECTURE.md:
 # - crates/cody-dsp: the signal processing that the plugins of the suite share, without plugin
 #   APIs, GUI or I/O
 # - crates/cody-model: languages, parameter specs, presets and the randomizer, which the plugins
@@ -19,12 +19,12 @@ members = ["crates/*", "xtask"]
 resolver = "3"
 
 [workspace.package]
-# The version of Cody Reverb, which make version sets, see Changelog and versions in
+# The version of the suite, which make version sets, see Changelog and versions in
 # docs/DEVELOPMENT.md.
 version = "0.1.0"
 edition = "2024"
 license = "GPL-3.0-only"
-repository = "https://github.com/FionaPreroll/cody-reverb"
+repository = "https://github.com/FionaPreroll/cody-sound-suite"
 # A plugin, released as bundles on GitHub, not libraries for crates.io.
 publish = false
 

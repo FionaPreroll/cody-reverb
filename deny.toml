@@ -38,9 +38,10 @@ confidence-threshold = 0.9
 # The list holds the usual licenses of Rust crates. One that no dependency has (yet) is fine.
 unused-allowed-license = "allow"
 
-# The fonts that egui builds into the window: Ubuntu Light (Ubuntu Font Licence) and Noto Emoji
-# (SIL Open Font License), whose licenses allow bundling them with any software. Only for egui's
-# fonts, see License in the README.
+# The fonts of egui's crate of fonts: Ubuntu Light (Ubuntu Font Licence), which the window builds
+# in, and Noto Emoji (SIL Open Font License), which the crate holds but the window leaves out, as
+# egui's feature monochrome_emoji_fonts is off. Their licenses allow bundling them with any
+# software. Only for egui's fonts, see License in the README.
 [[licenses.exceptions]]
 crate = "epaint_default_fonts"
 allow = ["OFL-1.1", "Ubuntu-font-1.0"]

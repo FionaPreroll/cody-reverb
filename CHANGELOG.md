@@ -1,6 +1,6 @@
 # Changelog
 
-All changes users of Cody Reverb can notice are listed here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow [Semantic Versioning](https://semver.org/).
+All changes users of the Cody Sound Suite, Cody Reverb, Cody Cut and Cody Kick, can notice are listed here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 

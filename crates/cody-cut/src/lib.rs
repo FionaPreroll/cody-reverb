@@ -134,7 +134,7 @@ fn note(event: &NoteEvent<()>) -> Option<Note> {
 impl Plugin for CodyCut {
     const NAME: &'static str = NAME;
     const VENDOR: &'static str = "FionaPreroll";
-    const URL: &'static str = "https://github.com/FionaPreroll/cody-reverb";
+    const URL: &'static str = "https://github.com/FionaPreroll/cody-sound-suite";
     const EMAIL: &'static str = "";
     const VERSION: &'static str = env!("CARGO_PKG_VERSION");
 
@@ -217,7 +217,7 @@ impl ClapPlugin for CodyCut {
     const CLAP_DESCRIPTION: Option<&'static str> = Some("A breakbeat cutter.");
     const CLAP_MANUAL_URL: Option<&'static str> = Some(Self::URL);
     const CLAP_SUPPORT_URL: Option<&'static str> =
-        Some("https://github.com/FionaPreroll/cody-reverb/issues");
+        Some("https://github.com/FionaPreroll/cody-sound-suite/issues");
     const CLAP_FEATURES: &'static [ClapFeature] = &[
         ClapFeature::AudioEffect,
         ClapFeature::Glitch,
