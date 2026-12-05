@@ -1,6 +1,6 @@
 [package]
 name = "cody-glue"
-description = "The translation between nih-plug and the model of a plugin of the Cody suite: its host parameters, made by a macro from its parameter table, and the language of the system."
+description = "The translation between nice-plug and the model of a plugin of the Cody suite: its host parameters, made by a macro from its parameter table, and the language of the system."
 version.workspace = true
 edition.workspace = true
 license.workspace = true
@@ -11,8 +11,8 @@ publish.workspace = true
 # table to the macro params!, see src/lib.rs. make lint checks it.
 [dependencies]
 cody-model.workspace = true
-nih_plug.workspace = true
-nih_plug_egui.workspace = true
+nice-plug.workspace = true
+nice-plug-egui.workspace = true
 sys-locale.workspace = true
 
 [dev-dependencies]

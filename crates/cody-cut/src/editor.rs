@@ -4,7 +4,7 @@
 //! (`cody_gui::window`): the header with the tabs, the presets, the randomizer and the about
 //! window.
 //!
-//! Only showing and setting parameters: the sliders are nih-plug's. The window plans the phrase
+//! Only showing and setting parameters: the sliders are nice-plug's. The window plans the phrase
 //! itself, with the core's planner, from the parameters and where the host's transport stands,
 //! which the audio thread leaves in the playhead; the blocks it draws come from the core
 //! (`cody_cut_core::view`).
@@ -19,9 +19,8 @@ use cody_glue::Playhead;
 use cody_gui::about::About;
 use cody_gui::window::{self, Window};
 use cody_gui::{theme, widgets};
-use nih_plug::prelude::{Editor, ParamSetter, Plugin as _};
-use nih_plug_egui::create_egui_editor;
-use nih_plug_egui::egui::{self, Align2, Color32, FontId, Pos2, Rect, Stroke, Vec2};
+use egui::{self, Align2, Color32, FontId, Pos2, Rect, Stroke, Vec2};
+use nice_plug::prelude::{ParamSetter, Plugin as _};
 
 use crate::{CodyCut, CodyCutParams};
 
@@ -38,7 +37,7 @@ const PLAN_SIZE: Vec2 = Vec2::new(820.0, 72.0);
 const KINDS: [Kind; 4] = [Kind::Straight, Kind::Cut, Kind::Repeat, Kind::Roll];
 
 /// What the window keeps between frames.
-struct State {
+pub struct State {
     params: Arc<CodyCutParams>,
     playhead: Arc<Playhead>,
     /// The frame of the window, with the open tab.
@@ -48,12 +47,16 @@ struct State {
     planned: Option<(i64, Settings)>,
 }
 
-/// The window of the plugin, for nih-plug.
+/// The window of the plugin, for nice-plug.
 #[must_use]
-pub fn create(params: Arc<CodyCutParams>, playhead: Arc<Playhead>) -> Option<Box<dyn Editor>> {
-    let egui_state = params.editor_state.clone();
-    create_egui_editor(
-        egui_state,
+pub fn create(
+    params: Arc<CodyCutParams>,
+    playhead: Arc<Playhead>,
+) -> Option<cody_gui::app::Editor<State>> {
+    let editor_state = params.editor_state.clone();
+    cody_gui::app::editor(
+        CodyCut::NAME,
+        editor_state,
         State {
             params,
             playhead,
@@ -61,13 +64,12 @@ pub fn create(params: Arc<CodyCutParams>, playhead: Arc<Playhead>) -> Option<Box
             plan: Plan::new(),
             planned: None,
         },
-        |ctx, _| theme::apply(ctx),
         draw,
     )
 }
 
 /// Draws a frame of the window.
-fn draw(ctx: &egui::Context, setter: &ParamSetter, state: &mut State) {
+fn draw(ui: &mut egui::Ui, setter: &ParamSetter, state: &mut State) {
     let params = state.params.clone();
     let lang = params.lang;
     let about = About {
@@ -79,7 +81,7 @@ fn draw(ctx: &egui::Context, setter: &ParamSetter, state: &mut State) {
     };
     let mut window = core::mem::take(&mut state.window);
     window::draw(
-        ctx,
+        ui,
         setter,
         params.as_ref(),
         &mut window,

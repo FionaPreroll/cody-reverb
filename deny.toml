@@ -15,10 +15,7 @@ unmaintained = "all"
 yanked = "deny"
 # An exception needs an entry here, with the reason, e.g.
 # { id = "RUSTSEC-0000-0000", reason = "..." }
-ignore = [
-    { id = "RUSTSEC-2024-0375", reason = "atty, unmaintained, comes with nih_log, nih-plug's logger, which only asks whether stderr is a terminal. Goes once nih-plug drops it." },
-    { id = "RUSTSEC-2026-0192", reason = "ttf-parser, unmaintained, comes with egui, which reads only the fonts built into the plugin with it, never a font from outside. Goes once egui moves to skrifa." },
-]
+ignore = []
 
 [licenses]
 # Each license must allow combining the crate with GPL-3.0-only code.
@@ -41,12 +38,6 @@ confidence-threshold = 0.9
 # The list holds the usual licenses of Rust crates. One that no dependency has (yet) is fine.
 unused-allowed-license = "allow"
 
-# vst3-sys says "GPLv3", which isn't an SPDX expression; nih-plug's README calls it GPLv3 too.
-[[licenses.clarify]]
-crate = "vst3-sys"
-expression = "GPL-3.0-only"
-license-files = []
-
 # The fonts that egui builds into the window: Ubuntu Light (Ubuntu Font Licence) and Noto Emoji
 # (SIL Open Font License), whose licenses allow bundling them with any software. Only for egui's
 # fonts, see License in the README.
@@ -66,15 +57,8 @@ allow-wildcard-paths = true
 unknown-registry = "deny"
 unknown-git = "deny"
 allow-registry = ["https://github.com/rust-lang/crates.io-index"]
-# nih-plug isn't on crates.io: Cody Reverb uses AudioRef's fork of it, see Dependencies in
-# docs/DEVELOPMENT.md. The fork pins these repositories itself: its CLAP and VST3 bindings, and
-# reflink for its bundler, and baseview and egui-baseview for the window. Nothing else may come
-# from git.
+# nice-plug isn't on crates.io: Cody Reverb uses the suite's fork of it, see Dependencies in
+# docs/DEVELOPMENT.md. Nothing else may come from git.
 allow-git = [
     "https://github.com/FionaPreroll/nih-plug.git",
-    "https://github.com/micahrj/clap-sys.git",
-    "https://github.com/robbert-vdh/vst3-sys.git",
-    "https://github.com/nicokoch/reflink.git",
-    "https://github.com/RustAudio/baseview.git",
-    "https://github.com/BillyDM/egui-baseview.git",
 ]

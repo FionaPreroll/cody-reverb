@@ -4,7 +4,7 @@
 //! (`cody_gui::curve_editor`). The frame around them is the suite's (`cody_gui::window`): the
 //! header with the tabs, the presets, the randomizer and the about window.
 //!
-//! Only showing and setting parameters: the sliders are nih-plug's, the curve's handles set the
+//! Only showing and setting parameters: the sliders are nice-plug's, the curve's handles set the
 //! same parameters with the same gestures. The punch's section has a button that picks a sample's
 //! file, which the dialog's thread loads (`crate::sample`), and shows its name.
 
@@ -20,9 +20,8 @@ use cody_kick_core::about::{LIBRARIES, SOURCES};
 use cody_kick_core::engine::Settings;
 use cody_kick_core::i18n::{Lang, Param, Text};
 use cody_kick_core::sample::EXTENSIONS;
-use nih_plug::prelude::{Editor, ParamSetter, Plugin as _};
-use nih_plug_egui::create_egui_editor;
-use nih_plug_egui::egui::{self, Color32, Stroke, Vec2};
+use egui::{self, Color32, Stroke, Vec2};
+use nice_plug::prelude::{ParamSetter, Plugin as _};
 
 use crate::sample::Loader;
 use crate::{CodyKick, CodyKickParams};
@@ -40,7 +39,7 @@ const TABS: [Text; 3] = [Text::Kick, Text::Curve, Text::Distortion];
 const OCTAVE: f32 = 12.0;
 
 /// What the window keeps between frames.
-struct State {
+pub struct State {
     params: Arc<CodyKickParams>,
     /// The frame of the window, with the open tab.
     window: Window,
@@ -55,12 +54,13 @@ struct Samples {
     loader: Loader,
 }
 
-/// The window of the plugin, for nih-plug.
+/// The window of the plugin, for nice-plug.
 #[must_use]
-pub fn create(params: Arc<CodyKickParams>, loader: Loader) -> Option<Box<dyn Editor>> {
-    let egui_state = params.editor_state.clone();
-    create_egui_editor(
-        egui_state,
+pub fn create(params: Arc<CodyKickParams>, loader: Loader) -> Option<cody_gui::app::Editor<State>> {
+    let editor_state = params.editor_state.clone();
+    cody_gui::app::editor(
+        CodyKick::NAME,
+        editor_state,
         State {
             params,
             window: Window::default(),
@@ -69,13 +69,12 @@ pub fn create(params: Arc<CodyKickParams>, loader: Loader) -> Option<Box<dyn Edi
                 loader,
             },
         },
-        |ctx, _| theme::apply(ctx),
         draw,
     )
 }
 
 /// Draws a frame of the window.
-fn draw(ctx: &egui::Context, setter: &ParamSetter, state: &mut State) {
+fn draw(ui: &mut egui::Ui, setter: &ParamSetter, state: &mut State) {
     let params = state.params.clone();
     let lang = params.lang;
     let about = About {
@@ -87,11 +86,11 @@ fn draw(ctx: &egui::Context, setter: &ParamSetter, state: &mut State) {
     };
     // The dialog stays open until the sample is loaded.
     if state.samples.dialog.is_open() {
-        ctx.request_repaint_after(POLL);
+        ui.ctx().request_repaint_after(POLL);
     }
     let samples = &state.samples;
     window::draw(
-        ctx,
+        ui,
         setter,
         params.as_ref(),
         &mut state.window,

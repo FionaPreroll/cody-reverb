@@ -17,8 +17,8 @@ cody-cut-core.workspace = true
 cody-dsp.workspace = true
 cody-glue.workspace = true
 cody-gui.workspace = true
-nih_plug.workspace = true
-nih_plug_egui.workspace = true
+nice-plug.workspace = true
+egui.workspace = true
 
 [lints]
 workspace = true

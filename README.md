@@ -128,4 +128,4 @@ The window has three tabs. **Kick** and **Curve** show the pitch curve over the 
 
 ## License
 
-Cody Reverb, Cody Cut and Cody Kick are licensed under the [GNU General Public License v3.0 only](LICENSE). Its VST3 support uses nih-plug's VST3 bindings, which are licensed under the GPLv3 as well. Its window has egui's fonts built in, Ubuntu Light under the Ubuntu Font Licence 1.0 and Noto Emoji under the SIL Open Font License 1.1, which allow bundling them with any software.
+Cody Reverb, Cody Cut and Cody Kick are licensed under the [GNU General Public License v3.0 only](LICENSE). Its VST3 support uses the bindings of the [vst3](https://github.com/coupler-rs/vst3-rs) crate, under the MIT or Apache-2.0 license, like Steinberg's VST3 SDK, which has been under the MIT license since version 3.8. Its window has egui's fonts built in, Ubuntu Light under the Ubuntu Font Licence 1.0 and Noto Emoji under the SIL Open Font License 1.1, which allow bundling them with any software.

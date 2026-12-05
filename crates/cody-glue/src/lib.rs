@@ -1,12 +1,12 @@
-//! The translation between nih-plug and the model of a plugin of the suite: its host parameters,
-//! which the macro [`params!`] makes from the plugin's parameter table, nih-plug's parameters for
+//! The translation between nice-plug and the model of a plugin of the suite: its host parameters,
+//! which the macro [`params!`] makes from the plugin's parameter table, nice-plug's parameters for
 //! the parameters of the model ([`HostParam`]), what the shared window needs of them ([`Host`]),
 //! where the host's transport stands, for the window ([`Playhead`]), and the language of the
 //! system ([`system_lang`]).
 //!
 //! A plugin lists each parameter once, with its ID, its field and its kind, in the order hosts
-//! show them; the macro makes the struct that nih-plug's `#[derive(Params)]` needs, with the IDs
-//! as the literals nih-plug reads, and everything that reads it by the core's parameters: the
+//! show them; the macro makes the struct that nice-plug's `#[derive(Params)]` needs, with the IDs
+//! as the literals nice-plug reads, and everything that reads it by the core's parameters: the
 //! `match`es it makes have an arm for every parameter, so a parameter without a field doesn't
 //! compile. Like the plugin crates, it only translates: the core decides.
 
@@ -30,8 +30,9 @@ pub mod __private {
     pub use cody_model::i18n::Lang;
     pub use cody_model::model::Model;
     pub use cody_model::random::Locks;
-    pub use nih_plug::prelude::{BoolParam, FloatParam, IntParam};
-    pub use nih_plug_egui::EguiState;
+    pub use nice_plug::editor::dpi::LogicalSize;
+    pub use nice_plug::prelude::{BoolParam, FloatParam, IntParam};
+    pub use nice_plug_egui::EguiEditorState;
 }
 
 /// The language of the operating system's locale, English if it reports none.
@@ -63,7 +64,7 @@ pub fn write<T>(lock: &RwLock<T>) -> RwLockWriteGuard<'_, T> {
     lock.write().unwrap_or_else(PoisonError::into_inner)
 }
 
-/// Makes a plugin's host parameters from its parameter table: a struct for nih-plug's
+/// Makes a plugin's host parameters from its parameter table: a struct for nice-plug's
 /// `#[derive(Params)]`, with the size of the window, the language, the locks of the randomizer and
 /// the name of the last preset, which the project saves, and a field per parameter, with its ID;
 /// the functions `new`, `float`, `switch`, `choice` and `value` by the core's parameters; and
@@ -99,7 +100,7 @@ pub fn write<T>(lock: &RwLock<T>) -> RwLockWriteGuard<'_, T> {
 ///   saved state, which never changes; they start at their defaults.
 /// - Each parameter has its ID, which never changes, a field, a kind (`FloatParam`, `BoolParam`
 ///   for a switch or `IntParam` for a choice) and its variant; hosts list them in this order.
-/// - The plugin depends on nih-plug, whose derive the struct uses; the macro imports the trait
+/// - The plugin depends on nice-plug, whose derive the struct uses; the macro imports the trait
 ///   `Params` where it is used, which must not import it by name too.
 #[macro_export]
 macro_rules! params {
@@ -116,16 +117,16 @@ macro_rules! params {
         }
         $( #[id = $id:tt] $field:ident : $kind:ident = $variant:ident ),+ $(,)?
     ) => {
-        // nih-plug's derive names the trait without a path, so it must be in scope where the
+        // nice-plug's derive names the trait without a path, so it must be in scope where the
         // struct is.
-        use ::nih_plug::prelude::Params;
+        use ::nice_plug::prelude::Params;
 
         $(#[$attr])*
         #[derive(Params)]
         $vis struct $name {
-            /// The size of the window, and whether it is open.
-            #[persist = "editor-state"]
-            pub editor_state: ::std::sync::Arc<$crate::__private::EguiState>,
+            /// The size of the window, which doesn't change, and whether it is open; not saved,
+            /// as there is nothing to restore.
+            pub editor_state: ::std::sync::Arc<$crate::__private::EguiEditorState>,
             /// The language of the names and values, the system's when the plugin was made.
             pub lang: $crate::__private::Lang,
             /// The parameters the randomizer leaves alone.
@@ -150,7 +151,13 @@ macro_rules! params {
             #[must_use]
             pub fn new(lang: $crate::__private::Lang) -> Self {
                 Self {
-                    editor_state: $crate::__private::EguiState::from_size($size.0, $size.1),
+                    editor_state: $crate::__private::EguiEditorState::from_size(
+                        $crate::__private::LogicalSize::new(
+                            ::std::primitive::f64::from($size.0),
+                            ::std::primitive::f64::from($size.1),
+                        ),
+                        1.0,
+                    ),
                     lang,
                     locks: ::std::sync::RwLock::new(<$locks as ::std::default::Default>::default()),
                     preset_name: ::std::sync::RwLock::new($crate::default_preset_name($model, lang)),
@@ -258,7 +265,9 @@ mod tests {
     use cody_model::preset::Preset;
     use cody_model::random::Locks;
     use cody_model::spec::{Scale, Spec, Unit};
-    use nih_plug::prelude::{BoolParam, FloatParam, IntParam, Param as _, ParamFlags, Params as _};
+    use nice_plug::prelude::{
+        BoolParam, FloatParam, IntParam, Param as _, ParamFlags, Params as _,
+    };
     use serde::{Deserialize, Serialize};
 
     use super::{Host, default_preset_name, host_param, read, system_lang, write};
@@ -409,7 +418,8 @@ mod tests {
         assert_eq!(params.on.to_string(), "An");
         assert!(params.bypass.flags().contains(ParamFlags::BYPASS));
         assert!(!params.on.flags().contains(ParamFlags::BYPASS));
-        assert_eq!(params.editor_state.size(), (300, 200));
+        let size = params.editor_state.logical_size();
+        assert_eq!((size.width, size.height), (300.0, 200.0));
         assert_eq!(*read(&params.preset_name), "Pegel");
         // The values, in the units of the core, start at the defaults.
         for param in TestParam::ALL {

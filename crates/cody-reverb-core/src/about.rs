@@ -7,14 +7,14 @@ pub use cody_model::about::Library;
 /// in the plugin's repository, as cargo deny checks it.
 pub const LIBRARIES: [Library; 5] = [
     Library {
-        name: "nih-plug",
+        name: "nice-plug",
         license: "ISC",
-        url: "https://github.com/robbert-vdh/nih-plug",
+        url: "https://codeberg.org/RustAudio/nice-plug",
     },
     Library {
-        name: "vst3-sys",
-        license: "GPL-3.0",
-        url: "https://github.com/robbert-vdh/vst3-sys",
+        name: "vst3",
+        license: "MIT OR Apache-2.0",
+        url: "https://github.com/coupler-rs/vst3-rs",
     },
     Library {
         name: "egui",

@@ -3,7 +3,7 @@
 //! beginning on the transient nearest to its place. Its texts are in English and German.
 //!
 //! The crate knows nothing of plugin APIs, GUIs or files, so its tests need no host. The plugin,
-//! `crates/cody-cut`, connects it to the hosts through nih-plug. The building blocks of the signal
+//! `crates/cody-cut`, connects it to the hosts through nice-plug. The building blocks of the signal
 //! processing, which the plugins of the suite share, are in `cody-dsp`, and the languages, the
 //! specs of parameters, the presets and the randomizer in `cody-model`; this crate builds the
 //! cutter from them and binds them to its parameters. The dependencies of this crate are only

@@ -1,9 +1,7 @@
 //! The look of the windows of the suite: their colors, sizes and spacing, and the cards their
 //! parts sit in, after AudioRef's, with an accent of their own.
 
-use nih_plug_egui::egui::{
-    self, Color32, CornerRadius, FontFamily, FontId, Margin, Stroke, TextStyle, Vec2,
-};
+use egui::{self, Color32, CornerRadius, FontFamily, FontId, Margin, Stroke, TextStyle, Vec2};
 
 /// The background of the window.
 pub const BACKGROUND: Color32 = Color32::from_rgb(19, 22, 26);
@@ -27,7 +25,7 @@ const RADIUS: u8 = 6;
 
 /// Gives the window its look; called once, when it opens.
 pub fn apply(ctx: &egui::Context) {
-    let mut style = (*ctx.style()).clone();
+    let mut style = (*ctx.global_style()).clone();
     style.text_styles = [
         (
             TextStyle::Small,
@@ -82,7 +80,8 @@ pub fn apply(ctx: &egui::Context) {
     visuals.widgets.hovered.weak_bg_fill = Color32::from_rgb(48, 55, 65);
     visuals.widgets.active.bg_fill = Color32::from_rgb(20, 92, 86);
     visuals.widgets.active.weak_bg_fill = Color32::from_rgb(20, 92, 86);
-    ctx.set_style(style);
+    // The same look whether the system is dark or light.
+    ctx.all_styles_mut(|each| each.clone_from(&style));
 }
 
 /// A card: a framed area of the window that holds one part of it, e.g. a section of controls.

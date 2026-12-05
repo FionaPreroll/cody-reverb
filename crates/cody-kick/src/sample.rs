@@ -8,10 +8,10 @@
 //! frees nor locks. When the plugin starts, outside the audio thread, it loads the sample the
 //! project names, e.g. after the host restored one.
 //!
-//! Not nih-plug's background thread: the window would have to keep its `AsyncExecutor`, which
-//! holds nih-plug's wrapper of the plugin, which holds the window. Neither would ever be freed,
-//! nor would the background thread end, and a host on Windows crashes when it then unloads the
-//! library.
+//! Not nice-plug's background thread: the file is read where the dialog runs anyway, and the
+//! window keeps no `AsyncExecutor`. In nih-plug, an executor that the window kept held the wrapper
+//! of the plugin, which holds the window, so neither was ever freed, and a host on Windows crashed
+//! when it then unloaded the library; the suite's fork of nice-plug holds the wrapper weakly.
 
 use std::io::Read as _;
 use std::path::Path;

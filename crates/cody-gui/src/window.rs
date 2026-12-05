@@ -4,8 +4,7 @@
 use std::time::Duration;
 
 use cody_model::i18n::Window as Text;
-use nih_plug::prelude::{Param as _, ParamSetter};
-use nih_plug_egui::egui;
+use nice_plug::prelude::{Param as _, ParamSetter};
 
 use crate::Host;
 use crate::about::{self, About};
@@ -37,7 +36,7 @@ pub struct Window {
 /// the about button and the bypass; the presets; the open tab, which `body` draws, given its
 /// index; and the about window, while it is open.
 pub fn draw(
-    ctx: &egui::Context,
+    ui: &mut egui::Ui,
     setter: &ParamSetter,
     host: &dyn Host,
     window: &mut Window,
@@ -46,13 +45,13 @@ pub fn draw(
     body: impl FnOnce(&mut egui::Ui, usize),
 ) {
     let lang = host.lang();
-    egui::TopBottomPanel::top("header").show(ctx, |ui| {
+    egui::Panel::top("header").show(ui, |ui| {
         ui.add_space(6.0);
         ui.horizontal(|ui| {
             ui.heading(host.model().name());
             ui.add_space(16.0);
             for (index, name) in tabs.iter().enumerate() {
-                let label = egui::SelectableLabel::new(window.tab == index, *name);
+                let label = egui::Button::selectable(window.tab == index, *name);
                 if ui.add_sized([TAB_WIDTH, TAB_HEIGHT], label).clicked() {
                     window.tab = index;
                 }
@@ -72,12 +71,18 @@ pub fn draw(
         ui.add_space(4.0);
     });
     if window.presets.is_open() {
-        ctx.request_repaint_after(POLL_FRAME);
+        ui.ctx().request_repaint_after(POLL_FRAME);
     }
-    egui::CentralPanel::default().show(ctx, |ui| {
+    egui::CentralPanel::default().show(ui, |ui| {
         egui::ScrollArea::vertical().show(ui, |ui| body(ui, window.tab));
     });
     if window.about {
-        about::show(ctx, lang, host.model().name(), about, &mut window.about);
+        about::show(
+            ui.ctx(),
+            lang,
+            host.model().name(),
+            about,
+            &mut window.about,
+        );
     }
 }
