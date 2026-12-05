@@ -105,7 +105,7 @@ pub fn randomize(
                 Some((low, high)) if model.in_presets(index) => {
                     if spec.scale == Scale::Logarithmic {
                         low * (high / low).powf(draw)
-                    } else if matches!(spec.unit, Unit::Choice(_)) {
+                    } else if matches!(spec.unit, Unit::Choice(_) | Unit::Count) {
                         (low + (high - low) * draw).round()
                     } else {
                         low + (high - low) * draw

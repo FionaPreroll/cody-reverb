@@ -1,0 +1,24 @@
+[package]
+name = "cody-cut-core"
+description = "Cody Cut, a breakbeat cutter: its logic, signal processing and texts, without plugin APIs, GUI or I/O."
+readme = "../../README.md"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+# Only crates without plugin APIs, GUI or I/O: no nih-plug, no egui, no files, and of the
+# workspace only the shared crates without them. make lint checks it.
+[dependencies]
+cody-dsp.workspace = true
+cody-model.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+
+# The shared checks of the fuzz targets, for the smoke tests in src/fuzz.rs.
+[dev-dependencies]
+cody-model = { workspace = true, features = ["fuzz"] }
+
+[lints]
+workspace = true

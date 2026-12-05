@@ -11,6 +11,7 @@ cargo-fuzz = true
 [dependencies]
 libfuzzer-sys = "0.4.13"
 cody-reverb-core = { path = "../crates/cody-reverb-core" }
+cody-cut-core = { path = "../crates/cody-cut-core" }
 
 # A workspace of its own, so the Cargo.lock of Cody Reverb stays free of fuzzing dependencies.
 [workspace]
@@ -26,6 +27,20 @@ bench = false
 [[bin]]
 name = "saved_locks"
 path = "fuzz_targets/saved_locks.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "cut_preset_file"
+path = "fuzz_targets/cut_preset_file.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "cut_saved_locks"
+path = "fuzz_targets/cut_saved_locks.rs"
 test = false
 doc = false
 bench = false

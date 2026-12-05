@@ -1,6 +1,7 @@
 //! The signal processing that the plugins of the suite share, as plain Rust: delay lines, filters,
 //! the Hadamard matrix, LFOs, smoothers, the envelope detector, the halfbands of oversampling,
-//! levels and ramps, the effects and the EQ, and the measurements of the sound that the tests use.
+//! levels and ramps, the effects and the EQ, a stereo recorder, the host's musical time and notes as
+//! plain values, and the measurements of the sound that the tests use.
 //!
 //! Every length, time and rate is given in seconds or Hz and converted to samples with the sample
 //! rate, so the blocks behave the same at every sample rate. None of them allocates after it was
@@ -19,7 +20,9 @@ pub mod gain;
 pub mod hadamard;
 pub mod halfband;
 pub mod lfo;
+pub mod record;
 pub mod smooth;
+pub mod time;
 
 /// How often settings that move smoothly are updated where that costs too much for every sample,
 /// e.g. the design of filters, in seconds: 24 samples at 48 kHz. In between, they ramp.

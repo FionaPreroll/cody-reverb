@@ -19,7 +19,7 @@ Before pushing, run everything a change must pass:
 make check
 ```
 
-It checks the formatting (`cargo fmt`), runs Clippy and builds the docs with all warnings as errors, checks that `cody-dsp`, `cody-model` and `cody-reverb-core` depend on no crate with plugin APIs, GUI or I/O, and of the workspace's crates only on the shared ones, as `cody-glue` and `cody-gui` too, runs the tests with the coverage check, checks the dependencies, and audits the workflows if zizmor is installed.
+It checks the formatting (`cargo fmt`), runs Clippy and builds the docs with all warnings as errors, checks that `cody-dsp`, `cody-model` and the plugins' cores (`cody-reverb-core`, `cody-cut-core`) depend on no crate with plugin APIs, GUI or I/O, and of the workspace's crates only on the shared ones, as `cody-glue` and `cody-gui` too, runs the tests with the coverage check, checks the dependencies, and audits the workflows if zizmor is installed.
 
 ## Building
 
@@ -34,7 +34,7 @@ builds the plugin in release mode and writes `CodyReverb.vst3` and `CodyReverb.c
 `make coverage` runs the tests with [cargo-llvm-cov](https://github.com/taiki-e/cargo-llvm-cov) and fails if they cover less than 100 % of the lines or of the functions (`COVERAGE_MIN` in the `Makefile`).
 It prints a summary per file, writes an HTML report with the covered lines to `target/llvm-cov/html` and an LCOV report to `target/llvm-cov/lcov.info`.
 
-- Coverage leaves out `crates/cody-reverb`, `crates/cody-gui` and `xtask` (`COVERAGE_EXCLUDE` in the `Makefile`): a test can't build nih-plug's `Buffer` or `Transport` without `unsafe`, so it can't call `process`, nor its `ParamSetter` without a host, which the window needs; `xtask` hands over to nih-plug's bundler. The plugin crate stays a thin translation and `cody-gui` only draws; clap-validator and pluginval check the plugin in CI, the screenshots its window. Everything that can be tested without a host goes into `cody-reverb-core`, or into `cody-dsp`, `cody-model` or `cody-glue` if other plugins can use it. `cody-glue` is covered too: its tests run its macro on a small plugin of their own.
+- Coverage leaves out `crates/cody-reverb`, `crates/cody-gui` and `xtask` (`COVERAGE_EXCLUDE` in the `Makefile`): a test can't build nih-plug's `Buffer` or `Transport` without `unsafe`, so it can't call `process`, nor its `ParamSetter` without a host, which the window needs; `xtask` hands over to nih-plug's bundler. The plugin crate stays a thin translation and `cody-gui` only draws; clap-validator and pluginval check the plugin in CI, the screenshots its window. Everything that can be tested without a host goes into the plugin's core, e.g. `cody-reverb-core`, or into `cody-dsp`, `cody-model` or `cody-glue` if other plugins can use it. `cody-glue` is covered too: its tests run its macro on a small plugin of their own.
 - The coverage of a generic function is that of its best instantiation, not of all of them together. Functions that the tests need to call with other types, e.g. readers that fail, take trait objects (`&mut dyn Read`) instead.
 - The signal processing is defined in seconds and Hz, not in samples, and its tests run at several sample rates, e.g. 44.1, 48, 96 and 192 kHz, so a dependence on the rate shows.
 
@@ -55,7 +55,7 @@ All of them run in release mode, which also shows the load: `time cargo xtask re
 
 ## Fuzzing
 
-Every parser of input from outside, so far the preset files and the locks in the plugin's saved state, has a fuzz target in `fuzz/`, a workspace of its own, run with cargo-fuzz and libFuzzer; [fuzz/README.md](../fuzz/README.md) describes the targets, how to run them and what to do when one fails. They need nightly Rust and cargo-fuzz:
+Every parser of input from outside, so far the preset files and the locks in a plugin's saved state, has a fuzz target in `fuzz/`, a workspace of its own, run with cargo-fuzz and libFuzzer; [fuzz/README.md](../fuzz/README.md) describes the targets, how to run them and what to do when one fails. They need nightly Rust and cargo-fuzz:
 
 ```sh
 rustup toolchain install nightly

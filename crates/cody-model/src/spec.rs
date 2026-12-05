@@ -44,6 +44,10 @@ pub enum Unit {
     Toggle,
     /// Bits of a sample.
     Bits,
+    /// Semitones, e.g. of a pitch.
+    Semitones,
+    /// A whole number without a unit, e.g. of repeats or a seed.
+    Count,
     /// Choices, whole numbers from 0, shown by their names.
     Choice(&'static dyn Choices),
 }
@@ -170,6 +174,14 @@ impl Spec {
                     Lang::De => " Bit",
                 },
             ),
+            Unit::Semitones => (
+                format!("{value:.1}"),
+                match lang {
+                    Lang::En => " st",
+                    Lang::De => " HT",
+                },
+            ),
+            Unit::Count => (format!("{value:.0}"), ""),
             Unit::Choice(choices) => return choices.name(value, lang),
         };
         let number = match lang {
@@ -219,7 +231,8 @@ impl Spec {
             | (Unit::Decibels, "" | "db")
             | (Unit::Factor, "" | "x" | "\u{d7}")
             | (Unit::Bits, "" | "bit" | "bits")
-            | (Unit::Toggle | Unit::Choice(_), "") => 1.0,
+            | (Unit::Semitones, "" | "st" | "ht")
+            | (Unit::Toggle | Unit::Count | Unit::Choice(_), "") => 1.0,
             _ => return None,
         };
         let value = number * factor;
@@ -291,6 +304,8 @@ pub(crate) mod tests {
         let toggle = spec(Unit::Toggle, Scale::Linear, 0.0, 1.0, 0.0);
         let bits = spec(Unit::Bits, Scale::Linear, 1.0, 24.0, 16.0);
         let shape = spec(SHAPE, Scale::Linear, 0.0, 2.0, 0.0);
+        let semitones = spec(Unit::Semitones, Scale::Linear, -24.0, 24.0, 0.0);
+        let count = spec(Unit::Count, Scale::Linear, 0.0, 999.0, 1.0);
         let cases = [
             (percent, 0.35, "35%", "35\u{a0}%"),
             (percent, -0.5, "-50%", "-50\u{a0}%"),
@@ -309,6 +324,8 @@ pub(crate) mod tests {
             (toggle, 0.0, "Off", "Aus"),
             (bits, 8.0, "8.0 bits", "8,0 Bit"),
             (shape, 1.0, "Square", "Rechteck"),
+            (semitones, -7.0, "-7.0 st", "-7,0 HT"),
+            (count, 42.0, "42", "42"),
         ];
         for (spec, value, en, de) in cases {
             assert_eq!(spec.format(value, Lang::En), en);
@@ -360,6 +377,12 @@ pub(crate) mod tests {
         assert_eq!(shape.parse("1"), Some(1.0));
         assert_eq!(shape.parse("7"), Some(2.0));
         assert_eq!(shape.parse("Triangle"), None);
+        let semitones = spec(Unit::Semitones, Scale::Linear, -24.0, 24.0, 0.0);
+        assert_eq!(semitones.parse("12 HT"), Some(12.0));
+        assert_eq!(semitones.parse("-3st"), Some(-3.0));
+        let count = spec(Unit::Count, Scale::Linear, 0.0, 999.0, 1.0);
+        assert_eq!(count.parse("17"), Some(17.0));
+        assert_eq!(count.parse("17 st"), None);
     }
 
     #[test]
