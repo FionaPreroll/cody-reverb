@@ -33,3 +33,4 @@ All changes users of the Cody Sound Suite, Cody Reverb, Cody Cut and Cody Kick, 
 ### Fixed
 
 - On macOS, the preset list and other menus open at once and the window's animations play smoothly; before, they waited for the next movement of the mouse.
+- The sliders tell the DAW where each change begins and ends, also after a mere click on a slider: before, a click left the change open, so the DAW saw the next slider's change end without a beginning and a new one begin inside the open one (in Bitwig "Plug-in misbehaving: Sent end parameter edit without a begin" and "Sent nested begin parameter edits").
