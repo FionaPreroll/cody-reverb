@@ -44,15 +44,15 @@ cody-reverb-core = { path = "crates/cody-reverb-core" }
 # Keep the revisions the same. Like nih-plug before, the plugins flush denormals to zero while they
 # process (unsafe_flush_denormals), so they sound the same, as AudioRef, see Dependencies in
 # docs/DEVELOPMENT.md.
-nice-plug = { git = "https://github.com/FionaPreroll/nih-plug.git", rev = "a1c98a31a596a42da0e7e678c937683e60b117f1", default-features = false, features = ["editor", "vst3", "unsafe_flush_denormals"] }
+nice-plug = { git = "https://github.com/FionaPreroll/nih-plug.git", rev = "41bb47575f3766b3447f131555217c7acd0a1eeb", default-features = false, features = ["editor", "vst3", "unsafe_flush_denormals"] }
 # The window: egui through nice-plug's adapter, from the same fork and commit, with the workaround
 # that gives the window the keyboard focus while it edits text, see Dependencies in
 # docs/DEVELOPMENT.md.
-nice-plug-egui = { git = "https://github.com/FionaPreroll/nih-plug.git", rev = "a1c98a31a596a42da0e7e678c937683e60b117f1", features = ["keyboard_focus_workaround"] }
+nice-plug-egui = { git = "https://github.com/FionaPreroll/nih-plug.git", rev = "41bb47575f3766b3447f131555217c7acd0a1eeb", features = ["keyboard_focus_workaround"] }
 # egui itself, which nice-plug-egui doesn't re-export: the version nice-plug-egui uses, as both must
 # be the same, with its fonts, which neither turns on by default.
 egui = { version = "0.37.0", default-features = false, features = ["default_fonts"] }
-nice-plug-xtask = { git = "https://github.com/FionaPreroll/nih-plug.git", rev = "a1c98a31a596a42da0e7e678c937683e60b117f1" }
+nice-plug-xtask = { git = "https://github.com/FionaPreroll/nih-plug.git", rev = "41bb47575f3766b3447f131555217c7acd0a1eeb" }
 sys-locale = "0.3.2"
 # The format of the presets and of the locks in the saved state, as in AudioRef.
 serde = { version = "1.0.229", features = ["derive"] }
