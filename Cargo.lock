@@ -1221,7 +1221,7 @@ dependencies = [
 [[package]]
 name = "nice-log"
 version = "0.3.1"
-source = "git+https://github.com/FionaPreroll/nih-plug.git?rev=2eb04dd923a3d6a9802e8797b0213c8117e5771a#2eb04dd923a3d6a9802e8797b0213c8117e5771a"
+source = "git+https://github.com/FionaPreroll/nih-plug.git?rev=a1c98a31a596a42da0e7e678c937683e60b117f1#a1c98a31a596a42da0e7e678c937683e60b117f1"
 dependencies = [
  "tracing-appender",
  "windows",
@@ -1230,7 +1230,7 @@ dependencies = [
 [[package]]
 name = "nice-plug"
 version = "0.4.2"
-source = "git+https://github.com/FionaPreroll/nih-plug.git?rev=2eb04dd923a3d6a9802e8797b0213c8117e5771a#2eb04dd923a3d6a9802e8797b0213c8117e5771a"
+source = "git+https://github.com/FionaPreroll/nih-plug.git?rev=a1c98a31a596a42da0e7e678c937683e60b117f1#a1c98a31a596a42da0e7e678c937683e60b117f1"
 dependencies = [
  "anyhow",
  "anymap3",
@@ -1260,7 +1260,7 @@ dependencies = [
 [[package]]
 name = "nice-plug-core"
 version = "0.4.2"
-source = "git+https://github.com/FionaPreroll/nih-plug.git?rev=2eb04dd923a3d6a9802e8797b0213c8117e5771a#2eb04dd923a3d6a9802e8797b0213c8117e5771a"
+source = "git+https://github.com/FionaPreroll/nih-plug.git?rev=a1c98a31a596a42da0e7e678c937683e60b117f1#a1c98a31a596a42da0e7e678c937683e60b117f1"
 dependencies = [
  "atomic_float",
  "atomic_refcell",
@@ -1280,7 +1280,7 @@ dependencies = [
 [[package]]
 name = "nice-plug-derive"
 version = "0.1.2"
-source = "git+https://github.com/FionaPreroll/nih-plug.git?rev=2eb04dd923a3d6a9802e8797b0213c8117e5771a#2eb04dd923a3d6a9802e8797b0213c8117e5771a"
+source = "git+https://github.com/FionaPreroll/nih-plug.git?rev=a1c98a31a596a42da0e7e678c937683e60b117f1#a1c98a31a596a42da0e7e678c937683e60b117f1"
 dependencies = [
  "proc-macro2",
  "quote",
@@ -1290,7 +1290,7 @@ dependencies = [
 [[package]]
 name = "nice-plug-egui"
 version = "0.6.0"
-source = "git+https://github.com/FionaPreroll/nih-plug.git?rev=2eb04dd923a3d6a9802e8797b0213c8117e5771a#2eb04dd923a3d6a9802e8797b0213c8117e5771a"
+source = "git+https://github.com/FionaPreroll/nih-plug.git?rev=a1c98a31a596a42da0e7e678c937683e60b117f1#a1c98a31a596a42da0e7e678c937683e60b117f1"
 dependencies = [
  "crossbeam",
  "egui",
@@ -1304,7 +1304,7 @@ dependencies = [
 [[package]]
 name = "nice-plug-xtask"
 version = "0.1.1"
-source = "git+https://github.com/FionaPreroll/nih-plug.git?rev=2eb04dd923a3d6a9802e8797b0213c8117e5771a#2eb04dd923a3d6a9802e8797b0213c8117e5771a"
+source = "git+https://github.com/FionaPreroll/nih-plug.git?rev=a1c98a31a596a42da0e7e678c937683e60b117f1#a1c98a31a596a42da0e7e678c937683e60b117f1"
 dependencies = [
  "anyhow",
  "cargo_metadata",
