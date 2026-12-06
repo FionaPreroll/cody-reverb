@@ -1557,7 +1557,7 @@ dependencies = [
 [[package]]
 name = "nice-log"
 version = "0.3.1"
-source = "git+https://github.com/FionaPreroll/nih-plug.git?rev=6f77f3704a1bdded8164630d0f33a374a3ec71cf#6f77f3704a1bdded8164630d0f33a374a3ec71cf"
+source = "git+https://github.com/FionaPreroll/nih-plug.git?rev=a764064800c6ce820d040a0e4297a3a9faa59e92#a764064800c6ce820d040a0e4297a3a9faa59e92"
 dependencies = [
  "tracing-appender",
  "windows",
@@ -1566,7 +1566,7 @@ dependencies = [
 [[package]]
 name = "nice-plug"
 version = "0.4.2"
-source = "git+https://github.com/FionaPreroll/nih-plug.git?rev=6f77f3704a1bdded8164630d0f33a374a3ec71cf#6f77f3704a1bdded8164630d0f33a374a3ec71cf"
+source = "git+https://github.com/FionaPreroll/nih-plug.git?rev=a764064800c6ce820d040a0e4297a3a9faa59e92#a764064800c6ce820d040a0e4297a3a9faa59e92"
 dependencies = [
  "anyhow",
  "anymap3",
@@ -1604,7 +1604,7 @@ dependencies = [
 [[package]]
 name = "nice-plug-core"
 version = "0.4.2"
-source = "git+https://github.com/FionaPreroll/nih-plug.git?rev=6f77f3704a1bdded8164630d0f33a374a3ec71cf#6f77f3704a1bdded8164630d0f33a374a3ec71cf"
+source = "git+https://github.com/FionaPreroll/nih-plug.git?rev=a764064800c6ce820d040a0e4297a3a9faa59e92#a764064800c6ce820d040a0e4297a3a9faa59e92"
 dependencies = [
  "atomic_float",
  "atomic_refcell",
@@ -1624,7 +1624,7 @@ dependencies = [
 [[package]]
 name = "nice-plug-derive"
 version = "0.1.2"
-source = "git+https://github.com/FionaPreroll/nih-plug.git?rev=6f77f3704a1bdded8164630d0f33a374a3ec71cf#6f77f3704a1bdded8164630d0f33a374a3ec71cf"
+source = "git+https://github.com/FionaPreroll/nih-plug.git?rev=a764064800c6ce820d040a0e4297a3a9faa59e92#a764064800c6ce820d040a0e4297a3a9faa59e92"
 dependencies = [
  "proc-macro2",
  "quote",
@@ -1634,7 +1634,7 @@ dependencies = [
 [[package]]
 name = "nice-plug-egui"
 version = "0.6.0"
-source = "git+https://github.com/FionaPreroll/nih-plug.git?rev=6f77f3704a1bdded8164630d0f33a374a3ec71cf#6f77f3704a1bdded8164630d0f33a374a3ec71cf"
+source = "git+https://github.com/FionaPreroll/nih-plug.git?rev=a764064800c6ce820d040a0e4297a3a9faa59e92#a764064800c6ce820d040a0e4297a3a9faa59e92"
 dependencies = [
  "crossbeam",
  "egui",
