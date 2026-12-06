@@ -1,9 +1,10 @@
 //! Cody Kick's engine: a kick drum, struck by MIDI notes, one at a time, and a reverse bass that
 //! swells into the beat after each kick.
 //!
-//! - **Kick:** an oscillator (`cody_dsp::osc`) whose pitch follows the pitch curve from the start
-//!   pitch through five points to the tail, whose note is the key struck, moved by the tuning; and
-//!   whose level follows attack, hold and decay (`cody_dsp::curve`). A softly struck key plays
+//! - **Kick:** an oscillator (`cody_dsp::osc`) whose pitch follows the pitch curve from its start
+//!   through its points to the tail, whose note is the key struck, moved by the tuning; and whose
+//!   level follows the level curve (`cody_dsp::curve`), which ends the kick where it reaches
+//!   silence. [`Engine::set_curve`] puts in a curve the window drew. A softly struck key plays
 //!   softer by the velocity's share. A new kick cuts the one before, which fades out over
 //!   [`CUT_SECONDS`], so the two don't click; note-offs don't end a kick.
 //! - **Punch:** a click, a short tone at the punch's frequency, or noise in a band around it,
@@ -37,7 +38,7 @@
 //! assert_eq!(left, right);
 //! ```
 
-use cody_dsp::curve::{self, Point};
+use cody_dsp::curve::{self, Curve};
 use cody_dsp::effects::Effect;
 use cody_dsp::effects::distortion::{self, Distortion};
 use cody_dsp::filter::Pass;
@@ -48,6 +49,7 @@ use cody_dsp::time::{MAX_TEMPO, MIN_TEMPO, Note, Transport, key_frequency, semit
 use cody_dsp::{capacity, samples};
 
 use crate::i18n::{Choice, Param, PunchKind, Wave};
+use crate::params::Shape;
 use crate::sample::Sample;
 
 /// How long a kick fades out when the next one cuts it, and the reverse bass at its end, in
@@ -73,8 +75,7 @@ const fn wave(wave: Wave) -> osc::Wave {
     }
 }
 
-/// What the engine reads of the parameters, in seconds, Hz, semitones and factors; also what the
-/// window draws of the curves.
+/// What the engine reads of the parameters and the curves, in seconds, Hz, semitones and factors.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Settings {
     /// Semitones the tail moves from the key struck.
@@ -83,12 +84,10 @@ pub struct Settings {
     pub velocity: f32,
     /// The oscillator's wave.
     pub wave: osc::Wave,
-    /// The pitch at the start, in semitones above the tail.
-    pub pitch_start: f32,
-    /// The points of the pitch curve, in semitones above the tail.
-    pub pitch: [Point; 5],
-    /// The level: up in the attack, held, and down to silence in the decay.
-    pub amp: [Point; 3],
+    /// The pitch curve, in semitones above the tail.
+    pub pitch: Curve,
+    /// The level curve, from 0 to 1: up from silence and down to it.
+    pub amp: Curve,
     /// What the punch is.
     pub punch: PunchKind,
     /// The punch's level, from 0 to 1.
@@ -127,22 +126,16 @@ impl Default for Settings {
 
 impl Settings {
     /// The settings of the parameters' values, which are clamped to their ranges, NaN to their
-    /// defaults.
+    /// defaults, with the default curves.
     #[must_use]
     pub fn from_params(value: &dyn Fn(Param) -> f32) -> Self {
         use Param::{
-            Attack, Bypass, Decay, DecayBend, Hold, Output, PitchStart, Punch, PunchDecay,
-            PunchDistorted, PunchLevel, PunchTone, Reverse, ReverseBend, ReverseDuck,
-            ReverseLength, ReverseLevel, ReversePitch, Tune, Velocity,
+            Bypass, Output, Punch, PunchDecay, PunchDistorted, PunchLevel, PunchTone, Reverse,
+            ReverseBend, ReverseDuck, ReverseLength, ReverseLevel, ReversePitch, Tune, Velocity,
         };
         let get = |param: Param| param.spec().clamp(value(param));
         let seconds = |param: Param| get(param) / 1_000.0;
         let switch = |param: Param| get(param) >= 0.5;
-        let point = |[time, pitch, bend]: [Param; 3]| Point {
-            seconds: seconds(time),
-            value: get(pitch),
-            bend: get(bend),
-        };
         let stage = |[on, drive, hardness, low, high]: [Param; 5]| distortion::Settings {
             on: switch(on),
             mix: 1.0,
@@ -155,25 +148,8 @@ impl Settings {
             tune: get(Tune),
             velocity: get(Velocity),
             wave: wave(Wave::from_value(get(Param::Wave))),
-            pitch_start: get(PitchStart),
-            pitch: Param::POINTS.map(point),
-            amp: [
-                Point {
-                    seconds: seconds(Attack),
-                    value: 1.0,
-                    bend: 0.0,
-                },
-                Point {
-                    seconds: seconds(Hold),
-                    value: 1.0,
-                    bend: 0.0,
-                },
-                Point {
-                    seconds: seconds(Decay),
-                    value: 0.0,
-                    bend: get(DecayBend),
-                },
-            ],
+            pitch: Shape::Pitch.spec().default_curve(),
+            amp: Shape::Level.spec().default_curve(),
             punch: PunchKind::from_value(get(Punch)),
             punch_level: get(PunchLevel),
             punch_decay: seconds(PunchDecay),
@@ -194,7 +170,16 @@ impl Settings {
     /// How long a kick lasts, in seconds: until its level reaches silence.
     #[must_use]
     pub fn length(&self) -> f32 {
-        curve::length(&self.amp)
+        self.amp.length()
+    }
+
+    /// One of the curves.
+    #[must_use]
+    pub const fn curve(&self, shape: Shape) -> &Curve {
+        match shape {
+            Shape::Pitch => &self.pitch,
+            Shape::Level => &self.amp,
+        }
     }
 }
 
@@ -252,8 +237,8 @@ impl Voice {
             return (0.0, 0.0);
         }
         let time = seconds(self.age, sample_rate);
-        let envelope = curve::value_at(0.0, &settings.amp, time) * self.fade.next_value();
-        let pitch = curve::value_at(settings.pitch_start, &settings.pitch, time);
+        let envelope = settings.amp.value_at(time) * self.fade.next_value();
+        let pitch = settings.pitch.value_at(time);
         let frequency = self.tail * semitone_ratio(pitch);
         let y = self.osc.next(settings.wave, frequency, sample_rate);
         self.age = self.age.saturating_add(1);
@@ -488,10 +473,25 @@ impl Engine {
     }
 
     /// Sets the parameters' values, which are clamped to their ranges; the levels and the
-    /// distortion move smoothly, the curves change from the next sample.
+    /// distortion move smoothly. The curves stay.
     pub fn set_params(&mut self, value: &dyn Fn(Param) -> f32) {
-        self.settings = Settings::from_params(value);
+        let (pitch, amp) = (self.settings.pitch, self.settings.amp);
+        self.settings = Settings {
+            pitch,
+            amp,
+            ..Settings::from_params(value)
+        };
         self.apply();
+    }
+
+    /// Sets a curve, clamped to its spec; it changes from the next sample, also in a kick that
+    /// sounds.
+    pub fn set_curve(&mut self, shape: Shape, curve: &Curve) {
+        let clamped = shape.spec().clamp(curve);
+        match shape {
+            Shape::Pitch => self.settings.pitch = clamped,
+            Shape::Level => self.settings.amp = clamped,
+        }
     }
 
     /// Hands the settings to the stages and the levels.
@@ -631,11 +631,13 @@ mod tests {
         reason = "test signals, counts and times"
     )]
 
+    use cody_dsp::curve::{Curve, Point};
     use cody_dsp::osc;
     use cody_dsp::time::{Note, Transport};
 
     use super::{CUT_SECONDS, Engine, Settings};
     use crate::i18n::Param;
+    use crate::params::Shape;
     use crate::sample::Sample;
 
     const RATES: [f32; 4] = [44_100.0, 48_000.0, 96_000.0, 192_000.0];
@@ -648,6 +650,33 @@ mod tests {
             velocity,
             on: true,
         }
+    }
+
+    /// A level curve that rises in 0.5 ms, holds and decays, in milliseconds.
+    fn level(hold: f32, decay: f32) -> Curve {
+        let point = |ms: f32, value: f32| Point {
+            seconds: ms / 1_000.0,
+            value,
+            bend: 0.0,
+        };
+        Curve::new(0.0, &[point(0.5, 1.0), point(hold, 1.0), point(decay, 0.0)])
+    }
+
+    /// A kick that holds its level for a second.
+    fn long() -> Curve {
+        level(1_000.0, 400.0)
+    }
+
+    /// A kick that is over in 10 ms.
+    fn short() -> Curve {
+        level(0.05, 10.0)
+    }
+
+    /// An engine as [`engine`] makes it, with a level curve.
+    fn with_level(rate: f32, values: &[(Param, f32)], level: &Curve) -> Engine {
+        let mut engine = engine(rate, values);
+        engine.set_curve(Shape::Level, level);
+        engine
     }
 
     /// An engine at a rate with the defaults but some values, the distortion off and no punch
@@ -726,7 +755,7 @@ mod tests {
     #[test]
     fn the_tail_sounds_the_key_and_the_tuning_at_every_rate() {
         for rate in RATES {
-            let mut kick = engine(rate, &[(Param::Hold, 1_000.0)]);
+            let mut kick = with_level(rate, &[], &long());
             let out = render(&mut kick, rate, 0.9, &[0.0], 120.0);
             // Key 33 is A1, 55 Hz.
             let tail = frequency(part(&out, rate, 0.4, 0.9), rate);
@@ -734,7 +763,7 @@ mod tests {
             // Higher at first, along the curve.
             let start = frequency(part(&out, rate, 0.0, 0.01), rate);
             assert!(start > 200.0, "{rate}: {start}");
-            let mut tuned = engine(rate, &[(Param::Hold, 1_000.0), (Param::Tune, 12.0)]);
+            let mut tuned = with_level(rate, &[(Param::Tune, 12.0)], &long());
             let out = render(&mut tuned, rate, 0.9, &[0.0], 120.0);
             let tail = frequency(part(&out, rate, 0.4, 0.9), rate);
             assert!((tail - 110.0).abs() < 0.4, "{rate}: {tail}");
@@ -752,7 +781,7 @@ mod tests {
             osc::Wave::Square,
         ];
         for (index, wave) in waves.into_iter().enumerate() {
-            let mut kick = engine(rate, &[(Param::Wave, index as f32), (Param::Hold, 1_000.0)]);
+            let mut kick = with_level(rate, &[(Param::Wave, index as f32)], &long());
             assert_eq!(kick.settings().wave, wave);
             let out = render(&mut kick, rate, 0.9, &[0.0], 120.0);
             let tail = part(&out, rate, 0.4, 0.9).to_vec();
@@ -895,11 +924,16 @@ mod tests {
 
     /// The reverse bass alone: the kick with it minus the kick without, as everything sums
     /// linearly without distortion.
-    fn reverse_bass(rate: f32, values: &[(Param, f32)], kicks: &[f32], tempo: f64) -> Vec<f32> {
-        let mut without = engine(rate, values);
+    fn reverse_bass(
+        rate: f32,
+        (values, level): (&[(Param, f32)], &Curve),
+        kicks: &[f32],
+        tempo: f64,
+    ) -> Vec<f32> {
+        let mut without = with_level(rate, values, level);
         let mut values = values.to_vec();
         values.push((Param::Reverse, 1.0));
-        let mut with = engine(rate, &values);
+        let mut with = with_level(rate, &values, level);
         let a = render(&mut with, rate, 1.0, kicks, tempo);
         let b = render(&mut without, rate, 1.0, kicks, tempo);
         a.iter().zip(&b).map(|(a, b)| a - b).collect()
@@ -907,10 +941,9 @@ mod tests {
 
     #[test]
     fn the_reverse_bass_swells_into_the_next_beat_at_every_rate() {
-        let short = [(Param::Hold, 0.0), (Param::Decay, 10.0)];
         for rate in RATES {
             for (tempo, beat) in [(120.0, 0.5), (150.0, 0.4)] {
-                let swell = reverse_bass(rate, &short, &[0.0], tempo);
+                let swell = reverse_bass(rate, (&[], &short()), &[0.0], tempo);
                 let start = beat / 2.0;
                 assert!(
                     peak(part(&swell, rate, 0.0, start - 0.001)) < 1e-6,
@@ -925,13 +958,8 @@ mod tests {
         }
         // Shorter, and lower.
         let rate = 48_000.0;
-        let values = [
-            (Param::Hold, 0.0),
-            (Param::Decay, 10.0),
-            (Param::ReverseLength, 0.25),
-            (Param::ReversePitch, -12.0),
-        ];
-        let swell = reverse_bass(rate, &values, &[0.0], 120.0);
+        let values = [(Param::ReverseLength, 0.25), (Param::ReversePitch, -12.0)];
+        let swell = reverse_bass(rate, (&values, &short()), &[0.0], 120.0);
         assert!(peak(part(&swell, rate, 0.0, 0.37)) < 1e-6);
         let tail = frequency(part(&swell, rate, 0.38, 0.5), rate);
         assert!((tail - 27.5).abs() < 1.0, "{tail}");
@@ -940,17 +968,17 @@ mod tests {
     #[test]
     fn the_kick_ducks_the_reverse_bass_and_cuts_it() {
         let rate = 48_000.0;
-        let long = |duck: f32| [(Param::Hold, 1_000.0), (Param::ReverseDuck, duck)];
-        let free = reverse_bass(rate, &long(0.0), &[0.0], 120.0);
-        let ducked = reverse_bass(rate, &long(1.0), &[0.0], 120.0);
+        let free = [(Param::ReverseDuck, 0.0)];
+        let ducked = [(Param::ReverseDuck, 1.0)];
+        let free = reverse_bass(rate, (&free, &long()), &[0.0], 120.0);
+        let ducked = reverse_bass(rate, (&ducked, &long()), &[0.0], 120.0);
         let (free, ducked) = (
             rms(part(&free, rate, 0.25, 0.5)),
             rms(part(&ducked, rate, 0.25, 0.5)),
         );
         assert!(free > 0.1 && ducked < free * 0.1, "{free} {ducked}");
         // A kick before the beat cuts the swell, and the next one begins a beat after it.
-        let short = [(Param::Hold, 0.0), (Param::Decay, 10.0)];
-        let swell = reverse_bass(rate, &short, &[0.0, 0.4], 120.0);
+        let swell = reverse_bass(rate, (&[], &short()), &[0.0, 0.4], 120.0);
         assert!(peak(part(&swell, rate, 0.3, 0.4)) > 0.1);
         assert!(peak(part(&swell, rate, 0.4 + CUT_SECONDS + 0.001, 0.65)) < 1e-6);
         assert!(peak(part(&swell, rate, 0.66, 0.9)) > 0.1);
@@ -959,20 +987,21 @@ mod tests {
     #[test]
     fn switching_the_reverse_bass_off_fades_it() {
         let rate = 48_000.0;
-        let short = |reverse: f32| {
+        let values = |reverse: f32| {
             move |param: Param| match param {
-                Param::Stage1 | Param::PunchLevel | Param::Hold => 0.0,
-                Param::Decay => 10.0,
+                Param::Stage1 | Param::PunchLevel => 0.0,
                 Param::Reverse => reverse,
                 _ => param.spec().default,
             }
         };
         let mut kick = Engine::new(rate);
-        kick.set_params(&short(1.0));
+        kick.set_curve(Shape::Level, &short());
+        kick.set_params(&values(1.0));
         kick.reset();
         let swelling = render(&mut kick, rate, 0.4, &[0.0], 120.0);
         assert!(peak(part(&swelling, rate, 0.3, 0.4)) > 0.1);
-        kick.set_params(&short(0.0));
+        kick.set_params(&values(0.0));
+        assert_eq!(kick.settings().curve(Shape::Level), &short());
         let after = render(&mut kick, rate, 0.2, &[], 120.0);
         assert!(peak(part(&after, rate, 0.005, 0.2)) < 1e-6);
         assert!(!kick.is_sounding());
@@ -1047,8 +1076,24 @@ mod tests {
         let mut kick = Engine::new(rate);
         kick.set_params(&|_| f32::NAN);
         assert_eq!(*kick.settings(), Settings::default());
-        let wild = Settings::from_params(&|param| param.spec().max * 1e9);
-        assert!(wild.pitch.iter().all(|point| point.seconds <= 2.0));
+        // Curves beyond their specs are clamped, too few points give the default.
+        let wild = Curve::new(
+            f32::NAN,
+            &[Point {
+                seconds: 1e9,
+                value: 1e9,
+                bend: f32::NAN,
+            }],
+        );
+        kick.set_curve(Shape::Pitch, &wild);
+        let pitch = kick.settings().curve(Shape::Pitch);
+        assert!(pitch.points().iter().all(|point| point.seconds <= 2.0));
+        assert!((pitch.start + 12.0).abs() < 1e-6);
+        kick.set_curve(Shape::Level, &wild);
+        assert_eq!(
+            kick.settings().curve(Shape::Level),
+            &Shape::Level.spec().default_curve()
+        );
         for tempo in [f64::NAN, 1e9, -3.0] {
             let mut kick = engine(rate, &[(Param::Reverse, 1.0)]);
             let out = render(&mut kick, rate, 1.0, &[0.0], tempo);

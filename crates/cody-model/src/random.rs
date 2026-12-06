@@ -2,8 +2,9 @@
 //! plugin gives ([`Model::random_range`]), so a click on the dice gives a starting point rather
 //! than noise. Parameters without a range are never randomized, e.g. levels and the bypass.
 //!
-//! The locks are saved with the project, as the IDs of the locked parameters.
+//! The locks are saved with the project, as the IDs of the locked parameters and curves.
 
+use cody_dsp::curve::Curve;
 use cody_dsp::lfo::Rng;
 
 use crate::model::{Model, id_of, index_of};
@@ -16,7 +17,8 @@ pub const SWITCH_ON: f32 = 0.25;
 /// The most IDs read from saved locks.
 pub const MAX_LOCKS: usize = 256;
 
-/// The parameters that the randomizer leaves alone, by their indices.
+/// The parameters that the randomizer leaves alone, by their indices, and the curves, past them, see
+/// [`crate::model::index_of`].
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub struct Locks {
     locked: Vec<usize>,
@@ -84,6 +86,34 @@ pub fn randomize(
     locks: &Locks,
     seed: u32,
 ) -> Preset {
+    randomize_with_curves(
+        model,
+        name,
+        current,
+        &|index| {
+            model
+                .curves()
+                .get(index)
+                .map(crate::curve::CurveSpec::default_curve)
+                .unwrap_or_default()
+        },
+        locks,
+        seed,
+    )
+}
+
+/// [`randomize`] for a plugin with curves: after the parameters, the curves that aren't locked
+/// are drawn ([`Model::random_curve`]), and the others are the current ones, by their indices.
+/// Every curve draws, as every parameter does.
+#[must_use]
+pub fn randomize_with_curves(
+    model: &dyn Model,
+    name: &str,
+    current: &dyn Fn(usize) -> f32,
+    current_curve: &dyn Fn(usize) -> Curve,
+    locks: &Locks,
+    seed: u32,
+) -> Preset {
     let mut rng = Rng::new(seed.max(1));
     let values: Vec<f32> = (0..model.count())
         .filter_map(|index| {
@@ -115,16 +145,34 @@ pub fn randomize(
             }
         })
         .collect();
+    let curves: Vec<Curve> = (0..model.curves().len())
+        .map(|index| {
+            let drawn = model.random_curve(index, &mut rng);
+            match drawn {
+                Some(curve) if !locks.is_locked(model.count() + index) => curve,
+                _ => current_curve(index),
+            }
+        })
+        .collect();
     Preset::capture(model, name, &|index| {
         values.get(index).copied().unwrap_or_default()
+    })
+    .with_curves(model, &|index| {
+        curves.get(index).copied().unwrap_or_default()
     })
 }
 
 #[cfg(test)]
 mod tests {
-    use super::{Locks, MAX_LOCKS, randomize};
+    use cody_dsp::curve::Curve;
+
+    use super::{Locks, MAX_LOCKS, randomize, randomize_with_curves};
+    use crate::curve::CurveSpec;
+    use crate::curve::tests::SPECS;
     use crate::model::Model;
-    use crate::model::tests::{BYPASS, LEVEL, MODEL, ON, SHAPE_INDEX, TIME, TestModel};
+    use crate::model::tests::{
+        BYPASS, LEVEL, LEVEL_CURVE, MODEL, ON, PITCH, SHAPE_INDEX, TIME, TestModel,
+    };
 
     fn current(index: usize) -> f32 {
         match index {
@@ -170,6 +218,32 @@ mod tests {
             })
             .sum();
         assert!((10..50).contains(&ons), "{ons}");
+    }
+
+    #[test]
+    fn curves_are_drawn_unless_locked() {
+        let current_curve = |index: usize| {
+            let mut curve = SPECS.get(index).map(CurveSpec::default_curve).unwrap();
+            curve.start = 3.0;
+            curve
+        };
+        let mut locks = Locks::default();
+        let drawn = randomize_with_curves(MODEL, "R", &current, &current_curve, &locks, 4);
+        let pitch = drawn.curve(PITCH).unwrap();
+        assert!((24.0..=48.0).contains(&pitch.start), "{}", pitch.start);
+        // The model leaves the level alone: it stays the current one, within its spec.
+        assert_eq!(drawn.curve(LEVEL_CURVE), Some(&SPECS[1].default_curve()));
+        // A locked curve stays, and the parameters draw the same as without the lock.
+        let pitch_lock = TestModel.count() + PITCH;
+        locks.set(pitch_lock, true);
+        assert_eq!(locks.ids(MODEL), ["pitch"]);
+        let locked = randomize_with_curves(MODEL, "R", &current, &current_curve, &locks, 4);
+        assert!((locked.curve(PITCH).unwrap().start - 3.0).abs() < f32::EPSILON);
+        assert_eq!(locked.value(TIME), drawn.value(TIME));
+        // Without curves of its own, the randomizer keeps the defaults.
+        let plain = randomize(MODEL, "R", &current, &Locks::default(), 4);
+        assert_ne!(plain.curve(PITCH), Some(&Curve::default()));
+        assert_eq!(plain.curve(LEVEL_CURVE), Some(&SPECS[1].default_curve()));
     }
 
     #[test]

@@ -1,6 +1,6 @@
 # Fuzzing
 
-The fuzz targets feed random input to the code that reads what the plugins get from outside: preset files, the randomizer's locks in a plugin's saved state, and the WAV files of Cody Kick's punch.
+The fuzz targets feed random input to the code that reads what the plugins get from outside: preset files, the randomizer's locks and Cody Kick's curves in a plugin's saved state, and the WAV files of Cody Kick's punch.
 Every parser of input from outside gets a target of its own.
 They run with [cargo-fuzz](https://github.com/rust-fuzz/cargo-fuzz) and libFuzzer.
 
@@ -12,6 +12,7 @@ They run with [cargo-fuzz](https://github.com/rust-fuzz/cargo-fuzz) and libFuzze
 | `cut_saved_locks` | The JSON of the locks in Cody Cut's saved state | As `saved_locks`. |
 | `kick_preset_file` | The text of a preset file of Cody Kick | As `preset_file`. |
 | `kick_saved_locks` | The JSON of the locks in Cody Kick's saved state | As `saved_locks`. |
+| `kick_saved_curves` | The JSON of the pitch and level curves in Cody Kick's saved state | Curves that are read are one for each of the kick's curves, each within its ranges, and save and read back as the same curves. |
 | `kick_sample_file` | The bytes of a WAV file loaded as Cody Kick's punch | A sample that is read has at least one frame and at most two seconds of them, a rate from 8 to 384 kHz, and every frame finite and within full scale. |
 
 ## Running

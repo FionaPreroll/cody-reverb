@@ -2,6 +2,10 @@
 //! points, each reached from the one before in a time in seconds, along a bend, which a window can
 //! draw and drag. After its last point, a curve keeps that point's value.
 //!
+//! [`value_at`] and [`length`] read the points of any slice; a [`Curve`] holds up to
+//! [`MAX_POINTS`] of them in place, so the audio thread can take and keep one without allocating,
+//! and a window can insert and remove points.
+//!
 //! ```
 //! use cody_dsp::curve::{Point, value_at};
 //!
@@ -85,9 +89,143 @@ pub fn length(points: &[Point]) -> f32 {
         .sum()
 }
 
+/// The most points a [`Curve`] holds.
+pub const MAX_POINTS: usize = 32;
+
+/// A point at time 0 with value 0, straight: what the unused places of a [`Curve`] hold.
+const NO_POINT: Point = Point {
+    seconds: 0.0,
+    value: 0.0,
+    bend: 0.0,
+};
+
+/// A curve: its value at the start and up to [`MAX_POINTS`] points, held in place, without
+/// allocating.
+///
+/// ```
+/// use cody_dsp::curve::{Curve, Point};
+///
+/// let mut curve = Curve::new(1.0, &[Point { seconds: 0.1, value: 0.0, bend: 0.0 }]);
+/// assert_eq!(curve.insert(0.05), Some(0));
+/// assert_eq!(curve.points().len(), 2);
+/// assert!((curve.value_at(0.05) - 0.5).abs() < 1e-6);
+/// assert!(curve.remove(0));
+/// assert!((curve.length() - 0.1).abs() < 1e-6);
+/// ```
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Curve {
+    /// The value at the start.
+    pub start: f32,
+    points: [Point; MAX_POINTS],
+    count: usize,
+}
+
+impl Default for Curve {
+    /// A curve without points, which stays at 0.
+    fn default() -> Self {
+        Self::new(0.0, &[])
+    }
+}
+
+impl Curve {
+    /// A curve from its start and points; those past [`MAX_POINTS`] are left out.
+    #[must_use]
+    pub fn new(start: f32, points: &[Point]) -> Self {
+        let mut curve = Self {
+            start,
+            points: [NO_POINT; MAX_POINTS],
+            count: 0,
+        };
+        for (place, point) in curve.points.iter_mut().zip(points) {
+            *place = *point;
+            curve.count += 1;
+        }
+        curve
+    }
+
+    /// Its points, in their order.
+    #[must_use]
+    pub fn points(&self) -> &[Point] {
+        self.points.get(..self.count).unwrap_or(&[])
+    }
+
+    /// Its points, to change in place.
+    pub fn points_mut(&mut self) -> &mut [Point] {
+        self.points.get_mut(..self.count).unwrap_or(&mut [])
+    }
+
+    /// Its value at a time in seconds from its start, see [`value_at`].
+    #[must_use]
+    pub fn value_at(&self, seconds: f32) -> f32 {
+        value_at(self.start, self.points(), seconds)
+    }
+
+    /// Its length in seconds: until its last point.
+    #[must_use]
+    pub fn length(&self) -> f32 {
+        length(self.points())
+    }
+
+    /// Inserts a point on the curve at a time in seconds from its start, which splits the segment
+    /// there into two with the segment's bend; the points after it keep their times. Returns the
+    /// new point's index, or None if the curve is full or the time is not before its last point.
+    pub fn insert(&mut self, seconds: f32) -> Option<usize> {
+        if self.count >= MAX_POINTS || seconds.is_nan() || seconds < 0.0 {
+            return None;
+        }
+        let value = self.value_at(seconds);
+        let mut before = 0.0;
+        let (index, after) = self
+            .points()
+            .iter()
+            .enumerate()
+            .find_map(|(index, point)| {
+                let length = point.seconds.max(0.0);
+                let end = before + length;
+                let found = (seconds < end).then_some((index, seconds - before));
+                before = end;
+                found
+            })?;
+        let tail = self.points.get_mut(index..=self.count)?;
+        tail.rotate_right(1);
+        // The tail holds the spare place, now first, and the point found after it.
+        let (new, rest) = tail.split_first_mut()?;
+        let old = rest.first_mut()?;
+        *new = Point {
+            seconds: after,
+            value,
+            bend: old.bend,
+        };
+        old.seconds = (old.seconds - after).max(0.0);
+        self.count += 1;
+        Some(index)
+    }
+
+    /// Removes the point at an index; the points after it keep their times. Returns whether there
+    /// was one.
+    pub fn remove(&mut self, index: usize) -> bool {
+        let Some(removed) = self.points().get(index).copied() else {
+            return false;
+        };
+        if let Some(next) = self.points_mut().get_mut(index + 1) {
+            next.seconds += removed.seconds.max(0.0);
+        }
+        self.points
+            .get_mut(index..self.count)
+            .unwrap_or_default()
+            .rotate_left(1);
+        self.count -= 1;
+        self.points
+            .get_mut(self.count..)
+            .unwrap_or_default()
+            .fill(NO_POINT);
+        true
+    }
+}
+
 #[cfg(test)]
 mod tests {
-    use super::{Point, bend, length, value_at};
+    use super::{Curve, MAX_POINTS, Point, bend, length, value_at};
 
     #[test]
     fn bends_bend_both_ways() {
@@ -140,5 +278,86 @@ mod tests {
         assert!((value_at(1.0, &points, f32::NAN) - 10.0).abs() < 1e-6);
         assert!((value_at(3.0, &[], 1.0) - 3.0).abs() < 1e-6);
         assert!((length(&points) - 0.3).abs() < 1e-6);
+    }
+
+    fn point(seconds: f32, value: f32, bend: f32) -> Point {
+        Point {
+            seconds,
+            value,
+            bend,
+        }
+    }
+
+    #[test]
+    fn a_curve_holds_its_points_in_place() {
+        let points = [point(0.01, 12.0, 0.5), point(0.09, 0.0, 0.0)];
+        let curve = Curve::new(48.0, &points);
+        assert_eq!(curve.points(), &points);
+        assert!((curve.value_at(0.055) - value_at(48.0, &points, 0.055)).abs() < 1e-6);
+        assert!((curve.length() - 0.1).abs() < 1e-6);
+        // Those past the most it holds are left out.
+        let many = [point(0.001, 1.0, 0.0); MAX_POINTS + 3];
+        assert_eq!(Curve::new(0.0, &many).points().len(), MAX_POINTS);
+        let empty = Curve::default();
+        assert_eq!(empty.points(), []);
+        assert!(empty.value_at(1.0).abs() < 1e-6);
+        let mut changed = curve;
+        changed.points_mut()[0].value = 6.0;
+        assert!((changed.value_at(0.01) - 6.0).abs() < 1e-6);
+    }
+
+    #[test]
+    fn inserting_a_point_keeps_the_curve_elsewhere() {
+        let mut curve = Curve::new(1.0, &[point(0.1, 0.0, 0.6), point(0.2, 0.5, -0.3)]);
+        let before = curve;
+        assert_eq!(curve.insert(0.04), Some(0));
+        assert_eq!(curve.points().len(), 3);
+        // The new point lies on the curve; the points after it keep their times.
+        assert!((curve.value_at(0.04) - before.value_at(0.04)).abs() < 1e-6);
+        assert!((curve.length() - before.length()).abs() < 1e-6);
+        for seconds in [0.1, 0.15, 0.25, 0.3, 1.0] {
+            assert!(
+                (curve.value_at(seconds) - before.value_at(seconds)).abs() < 1e-6,
+                "{seconds}"
+            );
+        }
+        // Into the last segment, at its very start.
+        assert_eq!(curve.insert(0.1), Some(2));
+        assert!((curve.length() - before.length()).abs() < 1e-6);
+        // Not at or after the end, nor at odd times.
+        for seconds in [0.3, 0.5, -0.1, f32::NAN] {
+            assert_eq!(curve.insert(seconds), None, "{seconds}");
+        }
+        // Not into a full curve.
+        let mut full = Curve::new(0.0, &[point(0.01, 1.0, 0.0); MAX_POINTS]);
+        assert_eq!(full.insert(0.005), None);
+    }
+
+    #[test]
+    fn removing_a_point_keeps_the_times_after_it() {
+        let mut curve = Curve::new(
+            0.0,
+            &[
+                point(0.01, 1.0, 0.0),
+                point(0.05, 0.8, 0.0),
+                point(0.2, 0.0, 0.3),
+            ],
+        );
+        let before = curve;
+        assert!(curve.remove(1));
+        assert_eq!(curve.points().len(), 2);
+        assert!((curve.length() - before.length()).abs() < 1e-6);
+        assert!((curve.value_at(0.26) - before.value_at(0.26)).abs() < 1e-6);
+        // The last point, then the others.
+        assert!(curve.remove(1));
+        assert!((curve.length() - 0.01).abs() < 1e-6);
+        assert!(!curve.remove(1));
+        assert!(curve.remove(0));
+        assert_eq!(curve.points(), []);
+        assert!(!curve.remove(0));
+        // A full curve makes room.
+        let mut full = Curve::new(0.0, &[point(0.01, 1.0, 0.0); MAX_POINTS]);
+        assert!(full.remove(MAX_POINTS - 1));
+        assert_eq!(full.insert(0.005), Some(0));
     }
 }

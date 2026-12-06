@@ -8,8 +8,8 @@
 //! ```
 //! use cody_kick_core::i18n::{Lang, Param};
 //!
-//! assert_eq!(Param::Decay.name(Lang::from_locale("de-AT")), "Abklingen");
-//! assert_eq!(Param::Decay.name(Lang::from_locale("en-GB")), "Decay");
+//! assert_eq!(Param::PunchDecay.name(Lang::from_locale("de-AT")), "Punch-Abklingen");
+//! assert_eq!(Param::PunchDecay.name(Lang::from_locale("en-GB")), "Punch decay");
 //! ```
 
 pub use cody_model::i18n::{Lang, Message, Named, Switch, Window};
@@ -31,46 +31,6 @@ pub enum Param {
     Velocity,
     /// The wave of the oscillator, see [`Wave`].
     Wave,
-    /// The pitch the kick starts at, in semitones above the tail.
-    PitchStart,
-    /// The time from the point before to point 1 of the pitch curve.
-    Point1Time,
-    /// The pitch at point 1 of the pitch curve, in semitones above the tail.
-    Point1Pitch,
-    /// The bend of the way to point 1 of the pitch curve.
-    Point1Bend,
-    /// The time from the point before to point 2 of the pitch curve.
-    Point2Time,
-    /// The pitch at point 2 of the pitch curve, in semitones above the tail.
-    Point2Pitch,
-    /// The bend of the way to point 2 of the pitch curve.
-    Point2Bend,
-    /// The time from the point before to point 3 of the pitch curve.
-    Point3Time,
-    /// The pitch at point 3 of the pitch curve, in semitones above the tail.
-    Point3Pitch,
-    /// The bend of the way to point 3 of the pitch curve.
-    Point3Bend,
-    /// The time from the point before to point 4 of the pitch curve.
-    Point4Time,
-    /// The pitch at point 4 of the pitch curve, in semitones above the tail.
-    Point4Pitch,
-    /// The bend of the way to point 4 of the pitch curve.
-    Point4Bend,
-    /// The time from the point before to point 5 of the pitch curve.
-    Point5Time,
-    /// The pitch at point 5 of the pitch curve, in semitones above the tail.
-    Point5Pitch,
-    /// The bend of the way to point 5 of the pitch curve.
-    Point5Bend,
-    /// The time the kick takes to rise to its full level.
-    Attack,
-    /// The time the kick stays at its full level.
-    Hold,
-    /// The time the kick takes from its full level to silence.
-    Decay,
-    /// The bend of the decay.
-    DecayBend,
     /// What the punch at the start of the kick is, see [`PunchKind`].
     Punch,
     /// The level of the punch.
@@ -137,32 +97,12 @@ pub enum Param {
 
 impl Param {
     /// All parameters, in the order the plugin lists them.
-    pub const ALL: [Self; 56] = [
+    pub const ALL: [Self; 36] = [
         Self::Output,
         Self::Bypass,
         Self::Tune,
         Self::Velocity,
         Self::Wave,
-        Self::PitchStart,
-        Self::Point1Time,
-        Self::Point1Pitch,
-        Self::Point1Bend,
-        Self::Point2Time,
-        Self::Point2Pitch,
-        Self::Point2Bend,
-        Self::Point3Time,
-        Self::Point3Pitch,
-        Self::Point3Bend,
-        Self::Point4Time,
-        Self::Point4Pitch,
-        Self::Point4Bend,
-        Self::Point5Time,
-        Self::Point5Pitch,
-        Self::Point5Bend,
-        Self::Attack,
-        Self::Hold,
-        Self::Decay,
-        Self::DecayBend,
         Self::Punch,
         Self::PunchLevel,
         Self::PunchDecay,
@@ -194,15 +134,6 @@ impl Param {
         Self::ReversePitch,
         Self::ReverseBend,
         Self::ReverseDuck,
-    ];
-
-    /// The points of the pitch curve, each by its time, pitch and bend.
-    pub const POINTS: [[Self; 3]; 5] = [
-        [Self::Point1Time, Self::Point1Pitch, Self::Point1Bend],
-        [Self::Point2Time, Self::Point2Pitch, Self::Point2Bend],
-        [Self::Point3Time, Self::Point3Pitch, Self::Point3Bend],
-        [Self::Point4Time, Self::Point4Pitch, Self::Point4Bend],
-        [Self::Point5Time, Self::Point5Pitch, Self::Point5Bend],
     ];
 
     /// The stages of the distortion, each by its switch, drive, hardness, low cut and high cut.
@@ -253,26 +184,6 @@ impl Param {
             Self::Tune => "Tune",
             Self::Velocity => "Velocity",
             Self::Wave => "Wave",
-            Self::PitchStart => "Start pitch",
-            Self::Point1Time => "Point 1 time",
-            Self::Point1Pitch => "Point 1 pitch",
-            Self::Point1Bend => "Point 1 bend",
-            Self::Point2Time => "Point 2 time",
-            Self::Point2Pitch => "Point 2 pitch",
-            Self::Point2Bend => "Point 2 bend",
-            Self::Point3Time => "Point 3 time",
-            Self::Point3Pitch => "Point 3 pitch",
-            Self::Point3Bend => "Point 3 bend",
-            Self::Point4Time => "Point 4 time",
-            Self::Point4Pitch => "Point 4 pitch",
-            Self::Point4Bend => "Point 4 bend",
-            Self::Point5Time => "Point 5 time",
-            Self::Point5Pitch => "Point 5 pitch",
-            Self::Point5Bend => "Point 5 bend",
-            Self::Attack => "Attack",
-            Self::Hold => "Hold",
-            Self::Decay => "Decay",
-            Self::DecayBend => "Decay bend",
             Self::Punch => "Punch",
             Self::PunchLevel => "Punch level",
             Self::PunchDecay => "Punch decay",
@@ -314,26 +225,6 @@ impl Param {
             Self::Tune => "Stimmung",
             Self::Velocity => "Anschlag",
             Self::Wave => "Wellenform",
-            Self::PitchStart => "Starttonhöhe",
-            Self::Point1Time => "Punkt 1 Zeit",
-            Self::Point1Pitch => "Punkt 1 Tonhöhe",
-            Self::Point1Bend => "Punkt 1 Biegung",
-            Self::Point2Time => "Punkt 2 Zeit",
-            Self::Point2Pitch => "Punkt 2 Tonhöhe",
-            Self::Point2Bend => "Punkt 2 Biegung",
-            Self::Point3Time => "Punkt 3 Zeit",
-            Self::Point3Pitch => "Punkt 3 Tonhöhe",
-            Self::Point3Bend => "Punkt 3 Biegung",
-            Self::Point4Time => "Punkt 4 Zeit",
-            Self::Point4Pitch => "Punkt 4 Tonhöhe",
-            Self::Point4Bend => "Punkt 4 Biegung",
-            Self::Point5Time => "Punkt 5 Zeit",
-            Self::Point5Pitch => "Punkt 5 Tonhöhe",
-            Self::Point5Bend => "Punkt 5 Biegung",
-            Self::Attack => "Anstieg",
-            Self::Hold => "Halten",
-            Self::Decay => "Abklingen",
-            Self::DecayBend => "Abkling-Biegung",
             Self::Punch => "Punch",
             Self::PunchLevel => "Punch-Pegel",
             Self::PunchDecay => "Punch-Abklingen",
@@ -456,29 +347,31 @@ impl Choice for PunchKind {
 /// The texts of the window besides the parameters' names.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum Text {
-    /// The tab with the curve, the tone, the level, the punch and the reverse bass.
+    /// The tab with the curves, the tone, the punch and the reverse bass.
     Kick,
     /// The tab with the stages of the distortion.
     Distortion,
-    /// The tab with the points of the pitch curve.
+    /// The tab with the points of the curves.
     Curve,
     /// The section of the tone: the tuning, the wave, the velocity and the output.
     Tone,
-    /// The section of the level, and the level's curve in the legend.
+    /// The switch to the level curve, and the column of its points' levels.
     Level,
     /// The section of the punch.
     Punch,
     /// The section of the reverse bass.
     ReverseBass,
-    /// The section of the pitch curve, and its curve in the legend.
+    /// The pitch curve, in the legend and as the heading of its points.
     PitchCurve,
-    /// The word before the number of a point of the pitch curve.
+    /// The level curve, in the legend and as the heading of its points.
+    LevelCurve,
+    /// The word before the number of a point of a curve.
     Point,
-    /// The row of the pitch curve's start in the table of its points.
+    /// The row of a curve's start in the table of its points.
     Start,
     /// The column of the points' times.
     Time,
-    /// The column of the points' pitches.
+    /// The column of the points' pitches, and the switch to the pitch curve.
     Pitch,
     /// The column of the bends of the ways to the points.
     Bend,
@@ -502,7 +395,7 @@ pub enum Text {
 
 impl Text {
     /// All texts.
-    pub const ALL: [Self; 21] = [
+    pub const ALL: [Self; 22] = [
         Self::Kick,
         Self::Distortion,
         Self::Curve,
@@ -511,6 +404,7 @@ impl Text {
         Self::Punch,
         Self::ReverseBass,
         Self::PitchCurve,
+        Self::LevelCurve,
         Self::Point,
         Self::Start,
         Self::Time,
@@ -545,6 +439,7 @@ impl Text {
             Self::Punch => "Punch",
             Self::ReverseBass => "Reverse bass",
             Self::PitchCurve => "Pitch curve",
+            Self::LevelCurve => "Level curve",
             Self::Point => "Point",
             Self::Start => "Start",
             Self::Time => "Time",
@@ -559,8 +454,9 @@ impl Text {
                  the punch's level; the project remembers where the file is."
             }
             Self::CurveHint => {
-                "Drag a circle to move a point of the pitch curve, a diamond to bend the way to \
-                 it. A double click resets it."
+                "Drag a circle to move a point, a diamond to bend the way to it; a double click \
+                 on a diamond straightens it. A double click on the curve adds a point, one on a \
+                 point removes it. A right click resets the curve."
             }
             Self::KeysHint => {
                 "The key struck is the note of the tail; the tuning moves it. The pitch curve \
@@ -583,6 +479,7 @@ impl Text {
             Self::Punch => "Punch",
             Self::ReverseBass => "Reverse Bass",
             Self::PitchCurve => "Tonhöhenkurve",
+            Self::LevelCurve => "Pegelkurve",
             Self::Point => "Punkt",
             Self::Start => "Start",
             Self::Time => "Zeit",
@@ -597,8 +494,10 @@ impl Text {
                  Länge, im Pegel des Punchs; das Projekt merkt sich, wo die Datei liegt."
             }
             Self::CurveHint => {
-                "Ziehe einen Kreis, um einen Punkt der Tonhöhenkurve zu verschieben, eine Raute, \
-                 um den Weg zu ihm zu biegen. Ein Doppelklick setzt ihn zurück."
+                "Ziehe einen Kreis, um einen Punkt zu verschieben, eine Raute, um den Weg zu ihm \
+                 zu biegen; ein Doppelklick auf eine Raute macht ihn gerade. Ein Doppelklick auf \
+                 die Kurve fügt einen Punkt hinzu, einer auf einen Punkt entfernt ihn. Ein \
+                 Rechtsklick setzt die Kurve zurück."
             }
             Self::KeysHint => {
                 "Die angeschlagene Taste ist der Ton des Ausklangs; die Stimmung verschiebt ihn. \
@@ -765,13 +664,7 @@ mod tests {
     }
 
     #[test]
-    fn the_points_and_stages_list_their_parameters_in_order() {
-        let points: Vec<Param> = Param::POINTS.iter().flatten().copied().collect();
-        let start = Param::ALL.iter().position(|p| *p == Param::Point1Time);
-        assert_eq!(
-            Some(points.as_slice()),
-            start.and_then(|start| Param::ALL.get(start..start + 15))
-        );
+    fn the_stages_list_their_parameters_in_order() {
         let stages: Vec<Param> = Param::STAGES.iter().flatten().copied().collect();
         let start = Param::ALL.iter().position(|p| *p == Param::Stage1);
         assert_eq!(

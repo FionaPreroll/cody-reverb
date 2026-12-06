@@ -450,7 +450,6 @@ dependencies = [
  "cody-gui",
  "egui",
  "nice-plug",
- "nice-plug-egui",
 ]
 
 [[package]]
@@ -471,6 +470,7 @@ version = "0.1.0"
 name = "cody-glue"
 version = "0.1.0"
 dependencies = [
+ "cody-dsp",
  "cody-model",
  "nice-plug",
  "nice-plug-egui",
@@ -502,7 +502,6 @@ dependencies = [
  "crossbeam-queue",
  "egui",
  "nice-plug",
- "nice-plug-egui",
 ]
 
 [[package]]
@@ -534,7 +533,6 @@ dependencies = [
  "cody-reverb-core",
  "egui",
  "nice-plug",
- "nice-plug-egui",
 ]
 
 [[package]]
@@ -1559,7 +1557,7 @@ dependencies = [
 [[package]]
 name = "nice-log"
 version = "0.3.1"
-source = "git+https://github.com/FionaPreroll/nih-plug.git?rev=a0d8ab42a49e7292dd4cb8635f4bfac7876e413f#a0d8ab42a49e7292dd4cb8635f4bfac7876e413f"
+source = "git+https://github.com/FionaPreroll/nih-plug.git?rev=2eb04dd923a3d6a9802e8797b0213c8117e5771a#2eb04dd923a3d6a9802e8797b0213c8117e5771a"
 dependencies = [
  "tracing-appender",
  "windows",
@@ -1568,7 +1566,7 @@ dependencies = [
 [[package]]
 name = "nice-plug"
 version = "0.4.2"
-source = "git+https://github.com/FionaPreroll/nih-plug.git?rev=a0d8ab42a49e7292dd4cb8635f4bfac7876e413f#a0d8ab42a49e7292dd4cb8635f4bfac7876e413f"
+source = "git+https://github.com/FionaPreroll/nih-plug.git?rev=2eb04dd923a3d6a9802e8797b0213c8117e5771a#2eb04dd923a3d6a9802e8797b0213c8117e5771a"
 dependencies = [
  "anyhow",
  "anymap3",
@@ -1606,7 +1604,7 @@ dependencies = [
 [[package]]
 name = "nice-plug-core"
 version = "0.4.2"
-source = "git+https://github.com/FionaPreroll/nih-plug.git?rev=a0d8ab42a49e7292dd4cb8635f4bfac7876e413f#a0d8ab42a49e7292dd4cb8635f4bfac7876e413f"
+source = "git+https://github.com/FionaPreroll/nih-plug.git?rev=2eb04dd923a3d6a9802e8797b0213c8117e5771a#2eb04dd923a3d6a9802e8797b0213c8117e5771a"
 dependencies = [
  "atomic_float",
  "atomic_refcell",
@@ -1626,7 +1624,7 @@ dependencies = [
 [[package]]
 name = "nice-plug-derive"
 version = "0.1.2"
-source = "git+https://github.com/FionaPreroll/nih-plug.git?rev=a0d8ab42a49e7292dd4cb8635f4bfac7876e413f#a0d8ab42a49e7292dd4cb8635f4bfac7876e413f"
+source = "git+https://github.com/FionaPreroll/nih-plug.git?rev=2eb04dd923a3d6a9802e8797b0213c8117e5771a#2eb04dd923a3d6a9802e8797b0213c8117e5771a"
 dependencies = [
  "proc-macro2",
  "quote",
@@ -1636,7 +1634,7 @@ dependencies = [
 [[package]]
 name = "nice-plug-egui"
 version = "0.6.0"
-source = "git+https://github.com/FionaPreroll/nih-plug.git?rev=a0d8ab42a49e7292dd4cb8635f4bfac7876e413f#a0d8ab42a49e7292dd4cb8635f4bfac7876e413f"
+source = "git+https://github.com/FionaPreroll/nih-plug.git?rev=2eb04dd923a3d6a9802e8797b0213c8117e5771a#2eb04dd923a3d6a9802e8797b0213c8117e5771a"
 dependencies = [
  "crossbeam",
  "egui",

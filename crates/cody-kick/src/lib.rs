@@ -2,7 +2,8 @@
 //! through nice-plug.
 //!
 //! This crate only translates between nice-plug and `cody-kick-core`: the host's parameters, its
-//! tempo and its notes, and the files of the punch's samples, which it reads outside the audio
+//! tempo and its notes, the pitch and level curves, which the window draws and the project saves
+//! beside the parameters (`cody_glue::Curves`), and the files of the punch's samples, which it reads outside the audio
 //! thread and hands to it without locks (`sample`); everything that can be tested without a host
 //! lives there. clap-validator and pluginval check the hosts' side in CI, see
 //! `docs/DEVELOPMENT.md`.
@@ -10,11 +11,13 @@
 use std::num::NonZeroU32;
 use std::sync::Arc;
 
+use cody_dsp::curve::Curve;
 use cody_dsp::time::{Note, Transport};
 pub use cody_glue::system_lang;
 use cody_kick_core::engine::Engine;
 use cody_kick_core::i18n::Param;
 use cody_kick_core::model::{MODEL, NAME};
+use cody_kick_core::params::Shape;
 use cody_kick_core::random::Locks;
 use nice_plug::prelude::*;
 
@@ -43,6 +46,8 @@ pub struct CodyKick {
     notes: Vec<Note>,
     /// The samples of the punch on their way to the audio thread and back.
     samples: Handover,
+    /// The curves the engine plays, and the versions of the window's it took them from.
+    curves: [(Curve, u32); 2],
 }
 
 cody_glue::params! {
@@ -65,26 +70,6 @@ cody_glue::params! {
     #[id = "tune"] tune: FloatParam = Tune,
     #[id = "velocity"] velocity: FloatParam = Velocity,
     #[id = "wave"] wave: IntParam = Wave,
-    #[id = "pitch_start"] pitch_start: FloatParam = PitchStart,
-    #[id = "pitch_1_time"] point_1_time: FloatParam = Point1Time,
-    #[id = "pitch_1_value"] point_1_pitch: FloatParam = Point1Pitch,
-    #[id = "pitch_1_bend"] point_1_bend: FloatParam = Point1Bend,
-    #[id = "pitch_2_time"] point_2_time: FloatParam = Point2Time,
-    #[id = "pitch_2_value"] point_2_pitch: FloatParam = Point2Pitch,
-    #[id = "pitch_2_bend"] point_2_bend: FloatParam = Point2Bend,
-    #[id = "pitch_3_time"] point_3_time: FloatParam = Point3Time,
-    #[id = "pitch_3_value"] point_3_pitch: FloatParam = Point3Pitch,
-    #[id = "pitch_3_bend"] point_3_bend: FloatParam = Point3Bend,
-    #[id = "pitch_4_time"] point_4_time: FloatParam = Point4Time,
-    #[id = "pitch_4_value"] point_4_pitch: FloatParam = Point4Pitch,
-    #[id = "pitch_4_bend"] point_4_bend: FloatParam = Point4Bend,
-    #[id = "pitch_5_time"] point_5_time: FloatParam = Point5Time,
-    #[id = "pitch_5_value"] point_5_pitch: FloatParam = Point5Pitch,
-    #[id = "pitch_5_bend"] point_5_bend: FloatParam = Point5Bend,
-    #[id = "amp_attack"] attack: FloatParam = Attack,
-    #[id = "amp_hold"] hold: FloatParam = Hold,
-    #[id = "amp_decay"] decay: FloatParam = Decay,
-    #[id = "amp_bend"] decay_bend: FloatParam = DecayBend,
     #[id = "punch"] punch: IntParam = Punch,
     #[id = "punch_level"] punch_level: FloatParam = PunchLevel,
     #[id = "punch_decay"] punch_decay: FloatParam = PunchDecay,
@@ -129,15 +114,23 @@ impl Default for CodyKick {
             sample_rate: DEFAULT_SAMPLE_RATE,
             notes: Vec::with_capacity(MAX_NOTES),
             samples: Handover::default(),
+            curves: [(Curve::default(), u32::MAX); 2],
         }
     }
 }
 
 impl CodyKick {
-    /// Hands the engine the parameters' current values.
+    /// Hands the engine the parameters' current values, and the curves the window changed since
+    /// it last looked, without locks or allocations.
     fn update_engine(&mut self) {
         let params = &self.params;
         self.engine.set_params(&|param| params.value(param));
+        let store = params.curves.store();
+        for (shape, (curve, seen)) in Shape::ALL.into_iter().zip(&mut self.curves) {
+            if store.take(shape.index(), curve, seen) {
+                self.engine.set_curve(shape, curve);
+            }
+        }
     }
 }
 
@@ -213,6 +206,10 @@ impl Plugin for CodyKick {
             let sample = self.engine.swap_sample(None);
             self.engine = Engine::new(self.sample_rate);
             self.engine.swap_sample(sample);
+            // The new engine has the default curves: it takes the window's anew.
+            for (_, seen) in &mut self.curves {
+                *seen = u32::MAX;
+            }
         }
         // The sample the project names, e.g. one it was saved with; outside the audio thread.
         self.samples.settle(&mut self.engine, &self.params);
@@ -289,6 +286,7 @@ nice_export_vst3!(CodyKick);
 mod tests {
     use super::{CodyKick, CodyKickParams, note, system_lang};
     use cody_kick_core::i18n::{Lang, Param};
+    use cody_kick_core::params::Shape;
     use nice_plug::midi::{Channel, Key, VoiceID};
     use nice_plug::prelude::{NoteEvent, Param as _, ParamFlags, Plugin as _};
 
@@ -299,7 +297,7 @@ mod tests {
             assert_eq!(params.output.name(), Param::Output.name(lang));
             assert_eq!(params.bypass.name(), Param::Bypass.name(lang));
             assert_eq!(params.wave.name(), Param::Wave.name(lang));
-            assert_eq!(params.point_3_bend.name(), Param::Point3Bend.name(lang));
+            assert_eq!(params.punch_tone.name(), Param::PunchTone.name(lang));
             assert_eq!(params.stage_2.name(), Param::Stage2.name(lang));
         }
         let de = CodyKickParams::new(Lang::De);
@@ -337,6 +335,25 @@ mod tests {
         let expected: Vec<&str> = Param::ALL.iter().map(|param| param.spec().id).collect();
         assert_eq!(ids, expected);
         assert!(Lang::ALL.contains(&system_lang()));
+    }
+
+    #[test]
+    fn the_engine_takes_the_curves_of_the_window() {
+        let mut plugin = CodyKick::default();
+        plugin.update_engine();
+        let level = Shape::Level.spec().default_curve();
+        assert_eq!(plugin.engine.settings().curve(Shape::Level), &level);
+        let mut short = level;
+        if let Some(last) = short.points_mut().last_mut() {
+            last.seconds = 0.05;
+        }
+        plugin
+            .params
+            .curves
+            .store()
+            .set(Shape::Level.index(), &short);
+        plugin.update_engine();
+        assert_eq!(plugin.engine.settings().curve(Shape::Level), &short);
     }
 
     #[test]

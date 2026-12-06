@@ -1,6 +1,7 @@
 //! The translation between nice-plug and the model of a plugin of the suite: its host parameters,
 //! which the macro [`params!`] makes from the plugin's parameter table, nice-plug's parameters for
-//! the parameters of the model ([`HostParam`]), what the shared window needs of them ([`Host`]),
+//! the parameters of the model ([`HostParam`]), its curves, which the project saves ([`Curves`]),
+//! what the shared window needs of them ([`Host`]),
 //! where the host's transport stands, for the window ([`Playhead`]), and the language of the
 //! system ([`system_lang`]).
 //!
@@ -15,10 +16,12 @@ use std::sync::{PoisonError, RwLock, RwLockReadGuard, RwLockWriteGuard};
 use cody_model::i18n::Lang;
 use cody_model::model::Model;
 
+mod curves;
 mod host;
 mod param;
 mod playhead;
 
+pub use curves::Curves;
 pub use host::Host;
 pub use param::{HostParam, host_param};
 pub use playhead::Playhead;
@@ -27,6 +30,7 @@ pub use playhead::Playhead;
 /// plugin that uses it.
 #[doc(hidden)]
 pub mod __private {
+    pub use cody_dsp::curve::Curve;
     pub use cody_model::i18n::Lang;
     pub use cody_model::model::Model;
     pub use cody_model::random::Locks;
@@ -65,8 +69,9 @@ pub fn write<T>(lock: &RwLock<T>) -> RwLockWriteGuard<'_, T> {
 }
 
 /// Makes a plugin's host parameters from its parameter table: a struct for nice-plug's
-/// `#[derive(Params)]`, with the size of the window, the language, the locks of the randomizer and
-/// the name of the last preset, which the project saves, and a field per parameter, with its ID;
+/// `#[derive(Params)]`, with the size of the window, the language, the locks of the randomizer,
+/// the name of the last preset and the curves of the model, if it has any, which the project
+/// saves, and a field per parameter, with its ID;
 /// the functions `new`, `float`, `switch`, `choice` and `value` by the core's parameters; and
 /// [`Host`] for the shared window.
 ///
@@ -135,6 +140,9 @@ macro_rules! params {
             /// The name of the preset last loaded, saved or randomized, which the window shows.
             #[persist = "preset-name"]
             pub preset_name: ::std::sync::RwLock<::std::string::String>,
+            /// The curves of the model, which the audio thread reads without locks.
+            #[persist = "curves"]
+            pub curves: $crate::Curves,
             $($(
                 $(#[$saved_attr])*
                 #[persist = $saved_key]
@@ -161,6 +169,7 @@ macro_rules! params {
                     lang,
                     locks: ::std::sync::RwLock::new(<$locks as ::std::default::Default>::default()),
                     preset_name: ::std::sync::RwLock::new($crate::default_preset_name($model, lang)),
+                    curves: $crate::Curves::new($model),
                     $($(
                         $saved: ::std::sync::RwLock::new(
                             <$saved_ty as ::std::default::Default>::default(),
@@ -252,6 +261,14 @@ macro_rules! params {
             fn preset_name(&self) -> &::std::sync::RwLock<::std::string::String> {
                 &self.preset_name
             }
+
+            fn curve(&self, index: usize) -> $crate::__private::Curve {
+                self.curves.store().get(index)
+            }
+
+            fn set_curve(&self, index: usize, curve: &$crate::__private::Curve) {
+                self.curves.store().set(index, curve);
+            }
         }
     };
 }
@@ -260,6 +277,8 @@ macro_rules! params {
 mod tests {
     use std::collections::BTreeMap;
 
+    use cody_dsp::curve::{Curve, Point};
+    use cody_model::curve::CurveSpec;
     use cody_model::i18n::Lang;
     use cody_model::model::Model;
     use cody_model::preset::Preset;
@@ -354,7 +373,31 @@ mod tests {
         fn random_range(&self, _index: usize) -> Option<(f32, f32)> {
             None
         }
+
+        fn curves(&self) -> &'static [CurveSpec] {
+            &CURVES
+        }
     }
+
+    /// The curve of the plugin for the tests: a level, from silence to silence.
+    const CURVES: [CurveSpec; 1] = [CurveSpec {
+        id: "level",
+        min: 0.0,
+        max: 1.0,
+        unit: Unit::Percent,
+        step: 0.25,
+        fixed_start: Some(0.0),
+        fixed_end: Some(0.0),
+        min_seconds: 0.0,
+        max_seconds: 1.0,
+        min_points: 1,
+        start: 0.0,
+        points: &[Point {
+            seconds: 0.1,
+            value: 0.0,
+            bend: 0.0,
+        }],
+    }];
 
     /// Locks that save themselves, as a core's do.
     #[derive(Debug, Clone, Default, Serialize, Deserialize)]
@@ -499,6 +542,40 @@ mod tests {
         assert_eq!(*read(&other.preset_name), "Level 2");
         assert_eq!(*read(&other.file), "kick.wav");
         assert_eq!(*read(&other.count), 2);
+    }
+
+    #[test]
+    fn the_curves_are_saved_with_the_project() {
+        let params = TestParams::new(Lang::En);
+        let host: &dyn Host = &params;
+        assert_eq!(host.curve(0), CURVES[0].default_curve());
+        assert_eq!(host.curve(3), Curve::default());
+        let curve = Curve::new(
+            0.0,
+            &[
+                Point {
+                    seconds: 0.01,
+                    value: 1.0,
+                    bend: 0.0,
+                },
+                Point {
+                    seconds: 0.2,
+                    value: 0.0,
+                    bend: 0.5,
+                },
+            ],
+        );
+        host.set_curve(0, &curve);
+        let saved = params.serialize_fields();
+        let other = TestParams::new(Lang::En);
+        assert_ne!(Host::curve(&other, 0), curve);
+        other.deserialize_fields(&saved);
+        assert_eq!(Host::curve(&other, 0), curve);
+        // The audio thread takes it from the store.
+        let mut taken = Curve::default();
+        let mut seen = u32::MAX;
+        assert!(other.curves.store().take(0, &mut taken, &mut seen));
+        assert_eq!(taken, curve);
     }
 
     #[test]

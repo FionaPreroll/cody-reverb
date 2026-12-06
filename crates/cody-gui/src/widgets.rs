@@ -57,6 +57,20 @@ fn lock(ui: &mut egui::Ui, host: &dyn Host, index: usize) {
     }
 }
 
+/// The lock of the curve at an index of the plugin's model, which the randomizer then leaves
+/// alone; its index among the locks follows the parameters.
+pub fn curve_lock(ui: &mut egui::Ui, host: &dyn Host, curve: usize) {
+    let index = host.model().count() + curve;
+    let mut locked = host.is_locked(index);
+    if ui
+        .checkbox(&mut locked, "")
+        .on_hover_text(Window::LockHint.get(host.lang()))
+        .changed()
+    {
+        host.set_locked(index, locked);
+    }
+}
+
 /// The slider or switch of the parameter at an index of the plugin's model.
 fn control(ui: &mut egui::Ui, setter: &ParamSetter, host: &dyn Host, index: usize) {
     if let Some(float) = host.float(index) {
@@ -85,48 +99,6 @@ pub fn grid(ui: &mut egui::Ui, setter: &ParamSetter, host: &dyn Host, id: &str, 
         .show(ui, |ui| {
             for index in rows {
                 row(ui, setter, host, *index);
-            }
-        });
-}
-
-/// A table of parameters, e.g. the points of a curve: a row for each, with its name, and a column
-/// for each of their parameters, with a heading; each cell holds the lock and the slider of the
-/// parameter at an index of the plugin's model, whose name shows on hovering it, or nothing.
-pub fn table(
-    ui: &mut egui::Ui,
-    setter: &ParamSetter,
-    host: &dyn Host,
-    id: &str,
-    columns: &[&str],
-    rows: &[(&str, &[Option<usize>])],
-) {
-    egui::Grid::new(id)
-        .num_columns(columns.len().saturating_add(1))
-        .spacing(Vec2::new(12.0, 6.0))
-        .show(ui, |ui| {
-            ui.label("");
-            for column in columns {
-                ui.weak(*column);
-            }
-            ui.end_row();
-            for (name, cells) in rows {
-                ui.label(*name);
-                for cell in *cells {
-                    match cell {
-                        Some(index) => {
-                            ui.horizontal(|ui| {
-                                lock(ui, host, *index);
-                                control(ui, setter, host, *index);
-                            })
-                            .response
-                            .on_hover_text(host.name(*index));
-                        }
-                        None => {
-                            ui.label("");
-                        }
-                    }
-                }
-                ui.end_row();
             }
         });
 }

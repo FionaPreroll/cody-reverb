@@ -92,11 +92,13 @@ pub enum Window {
     RandomName,
     /// The tooltip of a parameter's lock.
     LockHint,
+    /// The entry of a curve's menu that sets it back to its default.
+    ResetCurve,
 }
 
 impl Window {
     /// All texts.
-    pub const ALL: [Self; 13] = [
+    pub const ALL: [Self; 14] = [
         Self::About,
         Self::Version,
         Self::License,
@@ -110,6 +112,7 @@ impl Window {
         Self::Randomize,
         Self::RandomName,
         Self::LockHint,
+        Self::ResetCurve,
     ];
 
     /// The text in a language.
@@ -136,6 +139,7 @@ impl Window {
             Self::Randomize => "Randomize",
             Self::RandomName => "Random",
             Self::LockHint => "Locked: randomizing keeps it",
+            Self::ResetCurve => "Reset curve",
         }
     }
 
@@ -156,6 +160,7 @@ impl Window {
             Self::Randomize => "Würfeln",
             Self::RandomName => "Zufall",
             Self::LockHint => "Gesperrt: Würfeln behält ihn",
+            Self::ResetCurve => "Kurve zurücksetzen",
         }
     }
 }
