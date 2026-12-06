@@ -29,3 +29,7 @@ All changes users of the Cody Sound Suite, Cody Reverb, Cody Cut and Cody Kick, 
 - Cody Kick's punch can be a sample: load a WAV file of 8 to 32 bits or 32-bit floats, which plays at its own pitch and length; the project remembers where the file is and loads it again.
 - Cody Kick's window draws the pitch or the level curve over the other, as a switch picks: drag the points and bend the ways between them with the mouse, double-click the curve to add a point (up to 32) and a point to remove it, and right-click to reset the curve; in three tabs, Kick, Curve with the points of both curves as numbers, and Distortion, with seven factory presets, preset files and the randomizer.
 - Cody Kick saves its curves with the project and in its presets, the randomizer draws them too unless their boxes are ticked, and the DAW learns when a curve changed, so it asks to save the project.
+
+### Fixed
+
+- On macOS, the preset list and other menus open at once and the window's animations play smoothly; before, they waited for the next movement of the mouse.
